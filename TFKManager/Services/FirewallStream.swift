@@ -34,6 +34,7 @@ enum FirewallStreamMessage: Sendable {
 final class FirewallStreamClient: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private let configuration: URLSessionConfiguration
+    private weak var trustDelegate: TLSChallengeDelegate?
     private var buffer = FirewallStreamBuffer()
     private var sequence: UInt64 = 0
     private var continuation: AsyncThrowingStream<FirewallStreamMessage, Error>.Continuation?
@@ -41,8 +42,9 @@ final class FirewallStreamClient: NSObject, URLSessionDataDelegate, @unchecked S
     private var streamSession: URLSession?
     private var finished = false
 
-    init(configuration: URLSessionConfiguration) {
+    init(configuration: URLSessionConfiguration, trustDelegate: TLSChallengeDelegate) {
         self.configuration = configuration
+        self.trustDelegate = trustDelegate
         super.init()
     }
 
@@ -119,6 +121,23 @@ final class FirewallStreamClient: NSObject, URLSessionDataDelegate, @unchecked S
         continuation?.finish(throwing: error)
         task?.cancel()
         session?.invalidateAndCancel()
+    }
+
+    // MARK: - URLSessionDelegate
+
+    /// The stream uses its own URLSession data delegate, so trust evaluation is forwarded to the
+    /// shared TLS delegate; otherwise a self-signed appliance certificate that was already approved
+    /// at sign-in would be rejected for the stream.
+    func urlSession(
+        _ session: URLSession,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        if let trustDelegate {
+            trustDelegate.urlSession(session, didReceive: challenge, completionHandler: completionHandler)
+        } else {
+            completionHandler(.performDefaultHandling, nil)
+        }
     }
 
     // MARK: - URLSessionDataDelegate

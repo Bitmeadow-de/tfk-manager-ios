@@ -100,7 +100,7 @@ implemented yet.
 
 ## App Store submission
 
-Version 1.0.0 (build 2) is prepared for App Store Connect: full-bleed 1024×1024
+Version 1.0.0 (build 3) is prepared for App Store Connect: full-bleed 1024×1024
 app icon (no alpha), privacy manifest, German/English usage descriptions and
 localizations, and export-compliance declaration. Submission checklist,
 metadata drafts, privacy policy text and screenshot notes live in

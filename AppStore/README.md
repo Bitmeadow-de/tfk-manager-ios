@@ -1,6 +1,6 @@
 # App Store submission – TFK Manager (`de.bitmeadow.tfkmanager`)
 
-Version **1.0.0** (build **2**), minimum iOS 17.0, iPhone + iPad, German primary
+Version **1.0.0** (build **3**), minimum iOS 17.0, iPhone + iPad, German primary
 language with English localization.
 
 ## Already prepared in the repo

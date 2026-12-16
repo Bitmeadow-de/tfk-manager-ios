@@ -91,9 +91,10 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
     ) async throws -> ApplianceAPI {
         let delegate = TLSChallengeDelegate(origin: origin, approvedFingerprint: approvedFingerprint)
         let configuration = URLSessionConfiguration.ephemeral
-        // Keep the ephemeral session's private cookie storage: assigning a fresh
-        // HTTPCookieStorage here prevents URLSession from sending the login page's
-        // cookies back, so the POST arrives without its CSRF cookie and sign-in is declined.
+        // The shared cookie storage lets the separate firewall stream session reuse the
+        // GUI login cookies. A fresh HTTPCookieStorage() here silently prevented URLSession
+        // from sending the login page's cookies back at all, so sign-in was declined.
+        configuration.httpCookieStorage = HTTPCookieStorage.shared
         configuration.httpShouldSetCookies = true
         configuration.httpCookieAcceptPolicy = .always
         configuration.timeoutIntervalForRequest = 30
@@ -286,7 +287,7 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
         onConnected: @escaping @Sendable () async -> Void,
         onEvent: @escaping @Sendable (FirewallEvent) async -> Void
     ) async throws {
-        let client = FirewallStreamClient(configuration: streamConfiguration)
+        let client = FirewallStreamClient(configuration: streamConfiguration, trustDelegate: delegate)
         do {
             for try await message in client.open(request: streamRequest()) {
                 switch message {
