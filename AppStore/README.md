@@ -20,16 +20,16 @@ language with English localization.
 
 - Archive: `build/TFKManager.xcarchive`
 - App Store IPA: `build/export/TFKManager.ipa`
-- Export options used: `build/ExportOptions.plist` (`method = app-store-connect`, automatic signing, team `8XDPQH7A52`)
+- Export options used: `build/ExportOptions.plist` (`method = app-store-connect`, automatic signing)
 
-The export succeeded with **Apple Distribution: Sören Schröder (8XDPQH7A52)**
-and the Xcode-managed profile **iOS Team Store Provisioning Profile:
+The export succeeded with an **Apple Distribution** identity and the
+Xcode-managed profile **iOS Team Store Provisioning Profile:
 de.bitmeadow.tfkmanager**. Entitlements are minimal (`application-identifier`,
 `beta-reports-active`, `get-task-allow = false`) and the IPA contains the
 compiled icon (no alpha), `PrivacyInfo.xcprivacy`, `de.lproj` and `en.lproj`.
 
-If the App Store team should not be `8XDPQH7A52`, select the correct team in
-Xcode and archive/export again.
+If the App Store team should be different, select the correct team in Xcode and
+archive/export again.
 
 ## Remaining steps (need your Apple account / App Store Connect access)
 
@@ -56,11 +56,11 @@ Xcode and archive/export again.
    - Add English localization if you want the English listing text/screenshots.
 
 3. **Legal pages (already published)**
-   - **Privacy Policy URL:** https://bitmeadow-de.github.io/tfk-manager-legal/privacy/
-   - **Support URL:** https://bitmeadow-de.github.io/tfk-manager-legal/support/
-   - Source repo: https://github.com/Bitmeadow-de/tfk-manager-legal (public,
-     GitHub Pages from `docs/`). Contact is via GitHub Issues; edit and push
-     there if you want a different contact address or wording.
+   - **Privacy Policy URL:** https://bitmeadow-de.github.io/tfk-manager-ios/privacy/
+   - **Support URL:** https://bitmeadow-de.github.io/tfk-manager-ios/support/
+   - Served by GitHub Pages from `docs/` in this repository. Contact is via
+     GitHub Issues on this repository; edit `docs/` if you want a different
+     contact address or wording.
 
 4. **Capture final screenshots**
    - App Store Connect requires at least one set for **iPhone 6.9"**

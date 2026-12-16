@@ -2,7 +2,7 @@
 
 **Gültig ab / Effective date:** 16. Dezember 2026 / 16 December 2026
 
-**Veröffentlicht / Published:** https://bitmeadow-de.github.io/tfk-manager-legal/privacy/
+**Veröffentlicht / Published:** https://bitmeadow-de.github.io/tfk-manager-ios/privacy/
 
 ## Deutsch
 
@@ -13,7 +13,7 @@ TFK Manager ("die App") wird von der Schule bzw. dem Betreiber der jeweiligen OP
 - **Lokale Dateien:** Inventar-CSV-Dateien, Nutzungshistorie und Protokollexporte verbleiben auf dem Gerät und werden nur auf ausdrückliche Aktion geteilt.
 - **Keine Erhebung:** Der Entwickler erhebt, speichert oder verarbeitet keine personenbezogenen Daten aus der Nutzung der App.
 
-Kontakt: https://github.com/Bitmeadow-de/tfk-manager-legal/issues
+Kontakt: https://github.com/Bitmeadow-de/tfk-manager-ios/issues
 
 ## English
 
@@ -24,4 +24,4 @@ TFK Manager ("the app") is operated by the school or the operator of the respect
 - **Local files:** inventory CSV files, usage history and log exports stay on the device and are shared only when you explicitly choose to.
 - **No collection:** the developer does not collect, store or process any personal data from your use of the app.
 
-Contact: https://github.com/Bitmeadow-de/tfk-manager-legal/issues
+Contact: https://github.com/Bitmeadow-de/tfk-manager-ios/issues
