@@ -98,6 +98,21 @@ implementation. The delegated backend (server login, refresh tokens, HMAC
 signed `/api/proxy/execute` operations, server analysis endpoints) is not
 implemented yet.
 
+## App Store submission
+
+Version 1.0.0 (build 1) is prepared for App Store Connect: full-bleed 1024×1024
+app icon (no alpha), privacy manifest, German/English usage descriptions and
+localizations, and export-compliance declaration. Submission checklist,
+metadata drafts, privacy policy text and screenshot notes live in
+[`AppStore/README.md`](AppStore/README.md).
+
+```sh
+xcodebuild archive -project TFKManager.xcodeproj -scheme TFKManager \
+  -configuration Release -destination 'generic/platform=iOS' \
+  -archivePath build/TFKManager.xcarchive -allowProvisioningUpdates \
+  DEVELOPMENT_TEAM=<TEAM_ID>
+```
+
 ## Security notes
 
 - The appliance may use a self-signed certificate. The app shows the SHA-256

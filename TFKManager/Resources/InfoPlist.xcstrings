@@ -1,0 +1,40 @@
+{
+  "sourceLanguage" : "de",
+  "strings" : {
+    "NSFaceIDUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID entsperrt das gespeicherte Firewall-Konto."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID unlocks the saved firewall account."
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TFK Manager verbindet sich direkt mit der OPNsense-Firewall im Schulnetz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TFK Manager connects directly to the OPNsense firewall on the school network."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

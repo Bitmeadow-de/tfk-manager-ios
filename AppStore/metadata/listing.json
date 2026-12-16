@@ -1,0 +1,14 @@
+{
+  "de-DE": {
+    "name": "TFK Manager",
+    "subtitle": "OPNsense-Leases für Schulen",
+    "promotionalText": "Leases, Inventar und Firewall-Log Ihrer OPNsense-Firewall direkt auf iPhone und iPad.",
+    "keywords": "OPNsense,DHCP,Leases,Netzwerk,Firewall,Schule,Inventar,IP,MAC,Reservierung,TFK"
+  },
+  "en-US": {
+    "name": "TFK Manager",
+    "subtitle": "OPNsense leases for schools",
+    "promotionalText": "Leases, inventory and firewall log of your OPNsense appliance, directly on iPhone and iPad.",
+    "keywords": "OPNsense,DHCP,leases,network,firewall,school,inventory,IP,MAC,reservation,TFK"
+  }
+}
