@@ -61,8 +61,48 @@ public enum LeaseParser {
         return result
     }
 
-    public static func parseDynamic(_ data: Data) throws -> [Lease] {
+    /// Snapshot used for conversion reviews: managed networks plus every other interface, so a
+    /// draft cannot silently duplicate a MAC or IP elsewhere on the appliance.
+    public static func parseReservationSnapshot(_ data: Data) throws -> ReservationSnapshot {
         let json: Any
+        do {
+            json = try JSONSerialization.jsonObject(with: data)
+        } catch {
+            throw LeaseParserError.invalidJSON
+        }
+        guard let rootObject = json as? [String: Any] else {
+            throw LeaseParserError.invalidJSON
+        }
+        let root = (value(in: rootObject, keys: ["rows"]) as? [String: Any]) ?? rootObject
+
+        var managed: [String: [Lease]] = [:]
+        var other: [Lease] = []
+        for (key, bucket) in root {
+            guard bucket is [String: Any] || bucket is [Any] else { continue }
+            let collection: Any
+            if let object = bucket as? [String: Any], let leases = value(in: object, keys: ["leases"]) {
+                collection = leases
+            } else {
+                collection = bucket
+            }
+            let label = networkBuckets.first { $0.aliases.contains { $0.caseInsensitiveCompare(key) == .orderedSame } }?.label
+            let network = label ?? key
+            var collected: [Lease] = []
+            var seen = Set<String>()
+            try collectStatic(collection, network: network, into: &collected, seen: &seen)
+            if let label {
+                managed[label, default: []].append(contentsOf: collected)
+            } else {
+                other.append(contentsOf: collected)
+            }
+        }
+        for network in networkBuckets where network.required && managed[network.label] == nil {
+            throw LeaseParserError.missingStaticNetwork(network.label)
+        }
+        return ReservationSnapshot(managed: managed, other: other)
+    }
+
+    public static func parseDynamic(_ data: Data) throws -> [Lease] {        let json: Any
         do {
             json = try JSONSerialization.jsonObject(with: data)
         } catch {

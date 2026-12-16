@@ -35,4 +35,21 @@ struct LeaseParserTests {
         #expect(try LeaseParser.parseStatic(staticData).isEmpty)
         #expect(try LeaseParser.parseDynamic(dynamicData).isEmpty)
     }
+
+    @Test func snapshotSeparatesManagedNetworksFromOtherInterfaces() throws {
+        let data = Data("""
+        {"rows":{
+          "lan":{"leases":[{"hostname":"aula","ip":"10.20.0.10","mac":"00:aa:bb:cc:dd:01"}]},
+          "opt4":{"leases":[]},
+          "opt8":{"leases":[{"hostname":"gaeste-ap","ip":"10.90.0.2","mac":"00:aa:bb:cc:dd:02"}]}
+        }}
+        """.utf8)
+        let snapshot = try LeaseParser.parseReservationSnapshot(data)
+        #expect(snapshot.managed["Grünes Netz"]?.count == 1)
+        #expect(snapshot.managed["BYOD"]?.isEmpty == true)
+        #expect(snapshot.other.map(\.hostname) == ["gaeste-ap"])
+        #expect(throws: LeaseParserError.missingStaticNetwork("BYOD")) {
+            try LeaseParser.parseReservationSnapshot(Data(#"{"rows":{"lan":[]}}"#.utf8))
+        }
+    }
 }

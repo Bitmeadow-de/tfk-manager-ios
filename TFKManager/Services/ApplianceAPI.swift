@@ -34,6 +34,22 @@ enum ApplianceAPIError: LocalizedError, Equatable {
     }
 }
 
+/// Failed writes are separated: `rejected` means the appliance answered and did not change
+/// anything, `uncertain` means the change may have been applied.
+enum ApplianceWriteError: LocalizedError, Equatable {
+    case rejected(String)
+    case uncertain(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .rejected(let detail):
+            "The appliance rejected the change. \(detail)"
+        case .uncertain(let detail):
+            "The write result is uncertain. Refresh the leases to verify. \(detail)"
+        }
+    }
+}
+
 /// Signed-in OPNsense session. Mirrors the desktop client: browser-like headers, a re-login once
 /// when the GUI session expires, and certificate trust delegated to `TLSChallengeDelegate`.
 final class ApplianceAPI: @unchecked Sendable {
@@ -90,6 +106,80 @@ final class ApplianceAPI: @unchecked Sendable {
             staticReservations: try LeaseParser.parseStatic(staticData),
             dynamicLeases: try LeaseParser.parseDynamic(dynamicData)
         )
+    }
+
+    /// Every interface the plugin reports, so a conversion review can spot reservations that
+    /// belong to a network this app does not manage.
+    func loadReservationSnapshot() async throws -> ReservationSnapshot {
+        let data = try await get("api/tfk/dhcp/static_leases")
+        return try LeaseParser.parseReservationSnapshot(data)
+    }
+
+    /// Writes one reservation. A failure before the appliance answered is reported as uncertain:
+    /// the change may or may not have been applied.
+    func applyReservation(_ change: ReservationChange) async throws {
+        let seen = currentGeneration()
+        let first: (Data, HTTPURLResponse)
+        do {
+            first = try await send(writeRequest(change))
+        } catch let error as ApplianceAPIError {
+            throw error
+        } catch {
+            throw ApplianceWriteError.uncertain(error.localizedDescription)
+        }
+
+        var data = first.0
+        var response = first.1
+        if Self.looksExpired(response) {
+            do {
+                try await refresh(ifUnchangedSince: seen)
+            } catch {
+                throw ApplianceWriteError.uncertain(String(localized: "Die Sitzung ist während des Schreibens abgelaufen."))
+            }
+            do {
+                (data, response) = try await send(writeRequest(change))
+            } catch let error as ApplianceAPIError {
+                throw error
+            } catch {
+                throw ApplianceWriteError.uncertain(error.localizedDescription)
+            }
+            if Self.looksExpired(response) {
+                throw ApplianceWriteError.uncertain(String(localized: "Die Sitzung ist während des Schreibens abgelaufen."))
+            }
+        }
+
+        let outcome = Self.writeOutcome(data)
+        let lowercased = outcome.result.lowercased()
+        let accepted = ["ok", "success", "saved", "done"].contains(lowercased)
+            || (change.path == "add_static_lease" && lowercased == "added")
+            || (change.path == "del_static_lease" && lowercased == "deleted")
+            || (change.path == "update_static_lease" && lowercased == "updated")
+        if (200..<300).contains(response.statusCode) && accepted {
+            return
+        }
+        let detail = "HTTP \(response.statusCode) · \(outcome.result) \(outcome.message)"
+            .trimmingCharacters(in: .whitespaces)
+        if ["failed", "validation_failed", "find_lease_failed", "error"].contains(lowercased) {
+            throw ApplianceWriteError.rejected(detail)
+        }
+        throw ApplianceWriteError.uncertain(detail)
+    }
+
+    private func writeRequest(_ change: ReservationChange) -> URLRequest {
+        var request = apiRequest("api/tfk/dhcp/\(change.path)")
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: change.body)
+        return request
+    }
+
+    private static func writeOutcome(_ data: Data) -> (result: String, message: String) {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return ("", "")
+        }
+        let result = (object["result"] as? String) ?? (object["status"] as? String) ?? ""
+        let message = (object["message"] as? String) ?? ""
+        return (result, message)
     }
 
     /// Signs in with the remembered credentials. Callers retry a read once after this.

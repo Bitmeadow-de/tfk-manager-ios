@@ -7,8 +7,9 @@ the desktop app remains the reference for behaviour and API usage.
 
 Status: connection flow with certificate trust on first use, Keychain-backed
 credentials, the lease overview with utilisation, misuse warnings, peak history
-and CSV export, and the inventory comparison (CSV import, live snapshot,
-status filters) are in place. Dynamic → static conversion follows.
+and CSV export, the inventory comparison (CSV import, live snapshot, status
+filters) and single dynamic → static conversion with conflict review are in
+place. Bulk operations, firewall log, services and logs follow.
 
 ## Requirements
 
@@ -59,8 +60,10 @@ it is ported in phases:
 2. ~~Lease overview: static reservations and dynamic leases per network, capacity
    and misuse warnings, peak history, CSV export, pull to refresh.~~ Done
    (address ranges are configured in the app).
-3. Inventory comparison (~~CSV import and status comparison~~ done), dynamic →
-   static conversion.
+3. ~~Inventory comparison (CSV import, live snapshot, status filters) and
+   converting dynamic leases into static reservations (conflict review, free
+   IP/name suggestions, confirmation before the write).~~ Done. Bulk operations
+   (update/delete several reservations, rollback) are still missing.
 4. Firewall log, services and the system log reader.
 
 The HTTP layer is designed for direct appliance login first; the delegated

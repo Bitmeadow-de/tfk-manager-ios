@@ -31,6 +31,9 @@ final class AppModel {
     var peaks: [LeaseNetwork: UsagePeak] = [:]
     var inventory: [LeaseNetwork: [InventoryStore.Role: InventoryStore.Source]] = [:]
     var inventoryError: String?
+    var isWriting = false
+    var writeMessage: String?
+    var writeError: String?
     /// Screenshot and preview fixture; never used against an appliance.
     private(set) var isDemo = false
 
@@ -244,6 +247,47 @@ final class AppModel {
         inventorySource(for: network, role: .existing) ?? liveInventory(for: network)
     }
 
+    // MARK: - Conversion
+
+    /// Reservation snapshot for conversion reviews. The plugin reports every interface; without
+    /// it the three managed networks from the last lease refresh have to do.
+    func conversionSnapshot() async -> ReservationSnapshot {
+        if let api = connection?.api,
+           let snapshot = try? await api.loadReservationSnapshot() {
+            return snapshot
+        }
+        guard let leases else { return ReservationSnapshot() }
+        var managed: [String: [Lease]] = [:]
+        for network in LeaseNetwork.allCases {
+            managed[network.rawValue] = leases.staticReservations.filter { $0.network == network.rawValue }
+        }
+        return ReservationSnapshot(managed: managed)
+    }
+
+    func applyReservation(_ change: ReservationChange) async -> Bool {
+        guard let api = connection?.api else {
+            writeError = String(localized: "Im Demo-Modus wird nichts auf die Firewall geschrieben.")
+            return false
+        }
+        guard !isWriting else { return false }
+        isWriting = true
+        writeError = nil
+        writeMessage = nil
+        defer { isWriting = false }
+        do {
+            try await api.applyReservation(change)
+            await refreshLeases()
+            writeMessage = String(localized: "Reservierung gespeichert.")
+            return true
+        } catch {
+            writeError = Self.message(for: error)
+            if case ApplianceWriteError.uncertain = error {
+                await refreshLeases()
+            }
+            return false
+        }
+    }
+
     func inventoryRows(for network: LeaseNetwork) -> [InventoryComparisonRow] {
         let incoming = inventorySource(for: network, role: .incoming)
         let existing = existingInventory(for: network)
@@ -343,6 +387,14 @@ final class AppModel {
                 return String(localized: "Die Firewall hat eine unvollständige Reservierung geliefert.")
             case .missingDynamicRows:
                 return String(localized: "Die Firewall hat keine dynamischen Leases geliefert.")
+            }
+        }
+        if let error = error as? ApplianceWriteError {
+            switch error {
+            case .rejected(let detail):
+                return String(localized: "Die Firewall hat die Änderung abgelehnt.") + " (\(detail))"
+            case .uncertain(let detail):
+                return String(localized: "Unklar, ob die Änderung gespeichert wurde. Leases aktualisieren.") + " (\(detail))"
             }
         }
         if let error = error as? InventoryCSVError {

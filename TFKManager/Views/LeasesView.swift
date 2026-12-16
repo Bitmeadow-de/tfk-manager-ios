@@ -5,6 +5,7 @@ struct LeasesView: View {
     @Environment(AppModel.self) private var model
     @State private var searchText = ""
     @State private var showsRanges = false
+    @State private var conversionTarget: Lease?
 
     var body: some View {
         List {
@@ -13,6 +14,13 @@ struct LeasesView: View {
                     Label(message, systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote)
                         .foregroundStyle(.red)
+                }
+            }
+            if let message = model.writeMessage {
+                Section {
+                    Label(message, systemImage: "checkmark.circle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.green)
                 }
             }
             ForEach(displayedNetworks) { network in
@@ -27,11 +35,22 @@ struct LeasesView: View {
             prompt: Text("Name, IP oder MAC")
         )
         .refreshable { await model.refreshLeases() }
-        .task { if model.leases == nil { await model.refreshLeases() } }
+        .task {
+            if model.leases == nil { await model.refreshLeases() }
+            #if DEBUG
+            if conversionTarget == nil,
+               ProcessInfo.processInfo.arguments.contains("-demoConversion") {
+                conversionTarget = model.leases?.dynamicLeases.first
+            }
+            #endif
+        }
         .overlay { overlay }
         .toolbar { toolbar }
         .sheet(isPresented: $showsRanges) {
             AddressRangesView(ranges: model.ranges)
+        }
+        .sheet(item: $conversionTarget) { lease in
+            ConversionView(source: lease)
         }
     }
 
@@ -58,6 +77,16 @@ struct LeasesView: View {
             } else {
                 ForEach(leases) { lease in
                     LeaseRow(lease: lease)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            if lease.kind == .dynamic {
+                                Button {
+                                    conversionTarget = lease
+                                } label: {
+                                    Label("Als statisch anlegen", systemImage: "pin")
+                                }
+                                .tint(.indigo)
+                            }
+                        }
                 }
             }
         } header: {

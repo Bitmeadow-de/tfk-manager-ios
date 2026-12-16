@@ -1188,6 +1188,237 @@
           }
         }
       }
+    },
+    "Statische Reservierung": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Static reservation"
+          }
+        }
+      }
+    },
+    "Die Reservierung wird direkt auf der Firewall angelegt und gilt sofort.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The reservation is created on the appliance and takes effect immediately."
+          }
+        }
+      }
+    },
+    "Diese Reservierung existiert bereits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This reservation already exists."
+          }
+        }
+      }
+    },
+    "IP bereits vergeben": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IP already in use"
+          }
+        }
+      }
+    },
+    "Name bereits vergeben": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name already in use"
+          }
+        }
+      }
+    },
+    "MAC gehört zu einem anderen Gerät": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MAC belongs to another device"
+          }
+        }
+      }
+    },
+    "Freie IP übernehmen: ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use free IP: "
+          }
+        }
+      }
+    },
+    "Vorschlag übernehmen: ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use suggestion: "
+          }
+        }
+      }
+    },
+    "Konflikte": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conflicts"
+          }
+        }
+      }
+    },
+    "Erst nach dem Beheben der Konflikte lässt sich die Reservierung anlegen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fix the conflicts before the reservation can be created."
+          }
+        }
+      }
+    },
+    "Bestand wird geladen…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading current reservations…"
+          }
+        }
+      }
+    },
+    "Wird gespeichert…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving…"
+          }
+        }
+      }
+    },
+    "Anlegen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create"
+          }
+        }
+      }
+    },
+    "Reservierung auf der Firewall anlegen?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create the reservation on the appliance?"
+          }
+        }
+      }
+    },
+    "Reservierung gespeichert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reservation saved."
+          }
+        }
+      }
+    },
+    "Im Demo-Modus wird nichts auf die Firewall geschrieben.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing is written to the appliance in demo mode."
+          }
+        }
+      }
+    },
+    "Die Firewall hat die Änderung abgelehnt.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The appliance rejected the change."
+          }
+        }
+      }
+    },
+    "Unklar, ob die Änderung gespeichert wurde. Leases aktualisieren.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unclear whether the change was saved. Refresh the leases."
+          }
+        }
+      }
+    },
+    "Die Sitzung ist während des Schreibens abgelaufen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The session expired during the write."
+          }
+        }
+      }
+    },
+    "Als statisch anlegen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create static reservation"
+          }
+        }
+      }
+    },
+    "Reservierung anlegen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create reservation"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
