@@ -156,6 +156,8 @@ struct ConversionView: View {
                     snapshot = await model.conversionSnapshot()
                 }
             }
+            .onAppear { model.beginReview() }
+            .onDisappear { model.endReview() }
         }
     }
 

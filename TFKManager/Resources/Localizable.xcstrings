@@ -2937,6 +2937,270 @@
           }
         }
       }
+    },
+    "Einstellungen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings"
+          }
+        }
+      }
+    },
+    "Fertig": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "Leases automatisch aktualisieren": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically refresh leases"
+          }
+        }
+      }
+    },
+    "Aktualisierung": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh"
+          }
+        }
+      }
+    },
+    "Erfolgreiche Aktualisierungen laufen etwa alle zwei Minuten, bei Fehlern mit wachsendem Abstand bis zu drei Minuten. Während Änderungen geprüft oder geschrieben werden, pausiert die automatische Aktualisierung.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Successful refreshes run about every two minutes, on failures with a growing interval up to three minutes. Automatic refresh pauses while changes are being reviewed or written."
+          }
+        }
+      }
+    },
+    "API-Benutzername": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API username"
+          }
+        }
+      }
+    },
+    "API-Schlüssel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API key"
+          }
+        }
+      }
+    },
+    "API-Geheimnis": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API secret"
+          }
+        }
+      }
+    },
+    "Ein API-Account ist für diese Firewall gespeichert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An API account is stored for this appliance."
+          }
+        }
+      }
+    },
+    "Gespeicherten Account laden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load saved account"
+          }
+        }
+      }
+    },
+    "Account auf der Firewall entdecken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discover account on the appliance"
+          }
+        }
+      }
+    },
+    "API-Account speichern": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save API account"
+          }
+        }
+      }
+    },
+    "Gespeicherten API-Account entfernen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove saved API account"
+          }
+        }
+      }
+    },
+    "OPNsense API-Zugang": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OPNsense API access"
+          }
+        }
+      }
+    },
+    "Mit API-Schlüssel und -Geheimnis weicht der Reservierungsabgleich auf den API-Zugang der Firewall aus, wenn die GUI-Sitzung keine verwertbaren Daten liefert. Der Zugang wird im Schlüsselbund gespeichert und mit Face ID, Touch ID oder Gerätecode geschützt. Beim Anmelden wird ein fehlender Zugang automatisch über die Firewall ermittelt.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With API key and secret, the reservation comparison falls back to the appliance's API access when the GUI session returns no usable data. The account is stored in the Keychain and protected by Face ID, Touch ID or device passcode. On sign-in a missing account is discovered automatically from the appliance."
+          }
+        }
+      }
+    },
+    "API-Zugang entsperren.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock API access."
+          }
+        }
+      }
+    },
+    "API-Zugang für den Reservierungsabgleich entsperren.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock API access for the reservation comparison."
+          }
+        }
+      }
+    },
+    "Kein API-Account gespeichert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No API account stored."
+          }
+        }
+      }
+    },
+    "Gespeicherter API-Account geladen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved API account loaded."
+          }
+        }
+      }
+    },
+    "API-Account von der Firewall geladen und gespeichert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API account loaded from the appliance and saved."
+          }
+        }
+      }
+    },
+    "Die Firewall hat keine API-Zugangsdaten geliefert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The appliance returned no API credentials."
+          }
+        }
+      }
+    },
+    "API-Schlüssel und API-Geheimnis dürfen nicht leer sein.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API key and API secret must not be empty."
+          }
+        }
+      }
+    },
+    "API-Account gespeichert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API account saved."
+          }
+        }
+      }
+    },
+    "API-Account entfernt.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API account removed."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

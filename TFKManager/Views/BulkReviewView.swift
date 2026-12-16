@@ -68,7 +68,11 @@ struct BulkReviewView: View {
                 }
             }
             .interactiveDismissDisabled(isApplying)
-            .onAppear(perform: load)
+            .onAppear {
+                model.beginReview()
+                load()
+            }
+            .onDisappear { model.endReview() }
         }
     }
 

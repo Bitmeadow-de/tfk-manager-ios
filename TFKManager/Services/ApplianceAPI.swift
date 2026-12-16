@@ -122,10 +122,96 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
     }
 
     /// Every interface the plugin reports, so a conversion review can spot reservations that
-    /// belong to a network this app does not manage.
+    /// belong to a network this app does not manage. Falls back to the stored API account with
+    /// HTTP basic auth when the GUI session does not return usable data, like the desktop client.
     func loadReservationSnapshot() async throws -> ReservationSnapshot {
-        let data = try await get("api/tfk/dhcp/static_leases")
-        return try LeaseParser.parseReservationSnapshot(data)
+        do {
+            let data = try await get("api/tfk/dhcp/static_leases")
+            return try LeaseParser.parseReservationSnapshot(data)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            let firstError = error
+            let account: APIAccount?
+            do {
+                account = try CredentialStore.apiAccount(
+                    origin: origin,
+                    prompt: String(localized: "API-Zugang für den Reservierungsabgleich entsperren.")
+                )
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                account = nil
+            }
+            guard let account, account.isUsable else { throw firstError }
+            for path in ["api/tfk/dhcp/static_leases", "api/tfk/staticleases/get"] {
+                if let data = try? await apiGet(path, account: account),
+                   let snapshot = try? LeaseParser.parseReservationSnapshot(data) {
+                    return snapshot
+                }
+            }
+            throw firstError
+        }
+    }
+
+    /// Reads the API credentials the plugin stores for this firewall account.
+    func discoverAPIAccount() async throws -> APIAccount {
+        let data = try await get("api/tfk/dhcp/apiuserinformation")
+        let json = try? JSONSerialization.jsonObject(with: data)
+        guard let json, let account = Self.findAPIAccount(in: json) else {
+            throw ApplianceAPIError.invalidResponse
+        }
+        return account
+    }
+
+    private func apiGet(_ path: String, account: APIAccount) async throws -> Data {
+        var request = URLRequest(url: url(path))
+        request.httpMethod = "GET"
+        let credentials = Data("\(account.key):\(account.secret)".utf8).base64EncodedString()
+        request.setValue("Basic \(credentials)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await send(request)
+        guard (200..<300).contains(response.statusCode) else {
+            throw ApplianceAPIError.httpStatus(response.statusCode)
+        }
+        return data
+    }
+
+    private static func findAPIAccount(in value: Any) -> APIAccount? {
+        if let object = value as? [String: Any] {
+            let key = field(object, ["apikey", "api_key", "key", "token"])
+            let secret = field(object, ["apisecret", "api_secret", "secret"])
+            if !key.isEmpty && !secret.isEmpty {
+                return APIAccount(
+                    username: field(object, [
+                        "username", "apiusername", "api_username", "apikeyname", "user", "name"
+                    ]),
+                    key: key,
+                    secret: secret
+                )
+            }
+            for child in object.values {
+                if let found = findAPIAccount(in: child) { return found }
+            }
+        } else if let array = value as? [Any] {
+            for child in array {
+                if let found = findAPIAccount(in: child) { return found }
+            }
+        }
+        return nil
+    }
+
+    private static func field(_ object: [String: Any], _ aliases: [String]) -> String {
+        for alias in aliases {
+            if let match = object.first(where: { $0.key.caseInsensitiveCompare(alias) == .orderedSame }),
+               let string = match.value as? String {
+                let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { return trimmed }
+            }
+        }
+        return ""
     }
 
     /// Writes one reservation. A failure before the appliance answered is reported as uncertain:

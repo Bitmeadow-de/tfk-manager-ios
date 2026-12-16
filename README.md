@@ -11,10 +11,12 @@ and CSV export, the inventory comparison (CSV import, live snapshot, status
 filters), single dynamic → static conversion with conflict review, and a System
 tab with service control, a core-log reader, the live firewall log stream and
 network activity analysis are in place, including reviewed bulk reservation
-changes (add/update/delete with precheck, dry run and stop-on-uncertain) plus
-local run history. The delegated-server mode is the main remaining desktop
-feature; the HTTP layer sits behind the `ApplianceBackend` protocol so it can
-be added as another implementation without touching the screens.
+changes (add/update/delete with precheck, dry run and stop-on-uncertain), local
+run history and settings (automatic lease refresh with backoff, OPNsense API
+account storage/discovery and fallback reads) are in place. The delegated-server
+mode is the main remaining desktop feature; the HTTP layer sits behind the
+`ApplianceBackend` protocol so it can be added as another implementation without
+touching the screens.
 
 ## Requirements
 
@@ -50,9 +52,9 @@ xcodebuild -project TFKManager.xcodeproj -scheme TFKManager \
 | Path | Contents |
 |------|----------|
 | `Packages/TFKManagerCore` | Platform-independent logic: origin normalisation, lease parsing, address ranges and utilisation (Swift Testing tests) |
-| `TFKManager/Services` | `ApplianceBackend` protocol, `ApplianceAPI` (OPNsense session with re-login), `FirewallStream` (SSE client), `TLSChallengeDelegate` (trust on first use), `SecureStore`/`CredentialStore` (Keychain), `RangeStore` (address ranges), `InventoryStore`/`UsageStore`/`RunLogStore` (inventory CSV, usage history, run history) |
+| `TFKManager/Services` | `ApplianceBackend` protocol, `ApplianceAPI` (OPNsense session with re-login, API account discovery and fallback reads), `FirewallStream` (SSE client), `TLSChallengeDelegate` (trust on first use), `SecureStore`/`CredentialStore` (Keychain, including the API account), `RangeStore` (address ranges), `InventoryStore`/`UsageStore`/`RunLogStore` (inventory CSV, usage history, run history) |
 | `TFKManager/State` | `AppModel`: connection, certificate approval, saved profile, leases, ranges |
-| `TFKManager/Views` | SwiftUI screens (connection, certificate trust, leases, address ranges, inventory, conversion/bulk review, system/services, log reader, firewall log, network activity, run history) |
+| `TFKManager/Views` | SwiftUI screens (connection, certificate trust, leases, address ranges, inventory, conversion/bulk review, system/services, log reader, firewall log, network activity, run history, settings) |
 | `TFKManager/Resources` | Asset catalog and string catalog (German source language, English translations) |
 
 ## Roadmap
@@ -65,16 +67,21 @@ it is ported in phases:
 2. ~~Lease overview: static reservations and dynamic leases per network, capacity
    and misuse warnings, peak history, CSV export, pull to refresh.~~ Done
    (address ranges are configured in the app).
-3. ~~Inventory comparison (CSV import, live snapshot, status filters) and
+3. ~~Inventory comparison (CSV import, live snapshot, status filters),
    converting dynamic leases into static reservations (conflict review, free
-   IP/name suggestions, confirmation before the write).~~ Done. Bulk operations
-   (update/delete several reservations, rollback) are still missing.
+   IP/name suggestions, confirmation before the write) and reviewed bulk
+   changes (add/update/delete, blockers, precheck, dry run, stop-on-uncertain).~~
+   Done.
 4. ~~Services (start, restart, stop with confirmation and protected core
    services), the core-log reader (log picker, severity, paging, search, CSV
    export, auto-refresh), the live firewall log (pass/block/redirect filter,
    reconnect backoff, stale-stream renewal) and network activity analysis
    (segment health, device risk scoring, unknown private addresses).~~ Done,
    direct connection only. The delegated-server audience follows.
+5. ~~Settings: automatic lease refresh (about two minutes, failure backoff up to
+   three minutes, paused during reviews), OPNsense API account stored in the
+   Keychain, discovery on the appliance, and basic-auth fallback for the
+   reservation snapshot.~~ Done.
 
 The HTTP layer is designed for direct appliance login first; the delegated
 `tfk-manager-server` audience is intended to be added without a rewrite. Every
@@ -88,9 +95,9 @@ implemented yet.
 - The appliance may use a self-signed certificate. The app shows the SHA-256
   fingerprint (trust on first use) and remembers the approved certificate per
   appliance origin; it never disables TLS verification silently.
-- Credentials and approved fingerprints live in the Keychain
-  (`WhenUnlockedThisDeviceOnly`) and are unlocked with biometrics or the device
-  passcode.
+- Credentials, the OPNsense API account (key and secret) and approved
+  fingerprints live in the Keychain (`WhenUnlockedThisDeviceOnly`) and are
+  unlocked with biometrics or the device passcode.
 - Only HTTPS origins are accepted; a missing port defaults to 81, matching the
   desktop client.
 

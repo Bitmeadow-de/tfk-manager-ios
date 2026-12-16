@@ -43,6 +43,20 @@ final class AppModel {
     /// Screenshot and preview fixture; never used against an appliance.
     private(set) var isDemo = false
 
+    /// Refreshes leases in the background (about two minutes, backing off on failures).
+    var autoRefreshLeases = false {
+        didSet {
+            guard autoRefreshLeases != oldValue else { return }
+            UserDefaults.standard.set(autoRefreshLeases, forKey: Self.autoRefreshKey)
+            restartAutoRefresh()
+        }
+    }
+
+    private static let autoRefreshKey = "lease.autoRefresh"
+    private var autoRefreshTask: Task<Void, Never>?
+    private var leaseFailures = 0
+    private var reviewDepth = 0
+
     /// Kept only between a certificate prompt and the retry, so trusting a certificate does not
     /// ask for the password a second time.
     private var attemptPassword: String?
@@ -54,6 +68,7 @@ final class AppModel {
             username = profile.username
             remembersPassword = profile.remembersPassword
         }
+        autoRefreshLeases = UserDefaults.standard.bool(forKey: Self.autoRefreshKey)
         reloadInventory()
         runHistory = RunLogStore.load()
         #if DEBUG
@@ -170,18 +185,62 @@ final class AppModel {
         writeError = nil
         firewall.stop()
         firewall.clear()
+        autoRefreshTask?.cancel()
+        autoRefreshTask = nil
+        leaseFailures = 0
+        reviewDepth = 0
     }
 
-    func refreshLeases() async {
-        guard let api = connection?.api, !isLoadingLeases else { return }
+    /// Suspends automatic lease refreshes while a review or write sheet is open.
+    func beginReview() {
+        reviewDepth += 1
+    }
+
+    func endReview() {
+        reviewDepth = max(0, reviewDepth - 1)
+    }
+
+    @discardableResult
+    func refreshLeases() async -> Bool {
+        guard let api = connection?.api else { return false }
+        guard !isLoadingLeases else { return true }
         isLoadingLeases = true
         defer { isLoadingLeases = false }
         do {
             leases = try await api.loadLeases()
             errorMessage = nil
             recordUsage(origin: api.origin)
+            return true
         } catch {
             errorMessage = Self.message(for: error)
+            return false
+        }
+    }
+
+    private func restartAutoRefresh() {
+        autoRefreshTask?.cancel()
+        autoRefreshTask = nil
+        guard autoRefreshLeases, connection != nil else { return }
+        autoRefreshTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                if self.reviewDepth > 0 {
+                    try? await Task.sleep(for: .seconds(5))
+                    continue
+                }
+                let success = await self.refreshLeases()
+                guard !Task.isCancelled else { break }
+                let base: Double
+                if success {
+                    self.leaseFailures = 0
+                    base = 120
+                } else {
+                    base = min(10 * pow(2, Double(min(self.leaseFailures, 5))), 180)
+                    self.leaseFailures += 1
+                }
+                let jitter = Double.random(in: 0.85...1.15)
+                try? await Task.sleep(for: .seconds(base * jitter))
+            }
         }
     }
 
@@ -488,6 +547,14 @@ final class AppModel {
         loggedUsage = [:]
         remember(origin: origin, username: username, password: password)
         connection = Connection(api: api, origin: origin, username: username)
+        leaseFailures = 0
+        restartAutoRefresh()
+        if let direct = api as? ApplianceAPI, !CredentialStore.hasStoredAPIAccount(origin: origin) {
+            Task {
+                guard let account = try? await direct.discoverAPIAccount() else { return }
+                try? CredentialStore.storeAPIAccount(account, origin: origin)
+            }
+        }
     }
 
     private func remember(origin: URL, username: String, password: String) {

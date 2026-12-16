@@ -21,6 +21,19 @@ enum ProfileStore {
     }
 }
 
+/// API credentials the OPNsense plugin exposes for fallback reads. Not the GUI login: the key and
+/// secret are used with HTTP basic auth when a session read returns no usable data.
+struct APIAccount: Codable, Equatable, Sendable {
+    var username: String
+    var key: String
+    var secret: String
+
+    var isUsable: Bool {
+        !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !secret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
+
 enum CredentialStore {
     /// Passwords are protected by the device owner's authentication. Certificate fingerprints are
     /// not secret and are read without a prompt so trust can be checked before signing in.
@@ -51,11 +64,47 @@ enum CredentialStore {
         try SecureStore.write(Data(fingerprint.utf8), account: fingerprintAccount(origin: origin))
     }
 
+    /// True when an API account was saved for this origin. The marker is not a secret, so screens
+    /// can decide whether to offer loading without triggering a biometric prompt.
+    static func hasStoredAPIAccount(origin: URL) -> Bool {
+        UserDefaults.standard.bool(forKey: apiMarkerKey(origin: origin))
+    }
+
+    static func apiAccount(origin: URL, prompt: String? = nil) throws -> APIAccount? {
+        guard let data = try SecureStore.read(apiAccountKey(origin: origin), prompt: prompt) else {
+            return nil
+        }
+        return try? JSONDecoder().decode(APIAccount.self, from: data)
+    }
+
+    static func storeAPIAccount(_ account: APIAccount, origin: URL) throws {
+        let data = try JSONEncoder().encode(account)
+        try SecureStore.write(
+            data,
+            account: apiAccountKey(origin: origin),
+            requireUserPresence: true
+        )
+        UserDefaults.standard.set(true, forKey: apiMarkerKey(origin: origin))
+    }
+
+    static func removeAPIAccount(origin: URL) throws {
+        try SecureStore.remove(apiAccountKey(origin: origin))
+        UserDefaults.standard.set(false, forKey: apiMarkerKey(origin: origin))
+    }
+
     private static func passwordAccount(origin: URL, username: String) -> String {
         "password|\(origin.absoluteString)|\(username)"
     }
 
     private static func fingerprintAccount(origin: URL) -> String {
         "fingerprint|\(origin.absoluteString)"
+    }
+
+    private static func apiAccountKey(origin: URL) -> String {
+        "api|\(origin.absoluteString)"
+    }
+
+    private static func apiMarkerKey(origin: URL) -> String {
+        "apiAccount.\(origin.absoluteString)"
     }
 }

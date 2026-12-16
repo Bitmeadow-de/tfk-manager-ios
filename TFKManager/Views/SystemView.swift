@@ -8,6 +8,7 @@ struct SystemView: View {
     @State private var showsFirewallLog = false
     @State private var showsActivity = false
     @State private var showsHistory = false
+    @State private var showsSettings = false
 
     struct PendingServiceAction: Identifiable {
         let id = UUID()
@@ -17,6 +18,21 @@ struct SystemView: View {
 
     var body: some View {
         List {
+            Section {
+                Button {
+                    showsSettings = true
+                } label: {
+                    HStack {
+                        Label("Einstellungen", systemImage: "gearshape")
+                        Spacer()
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                .tint(.primary)
+            }
+
             if let message = model.serviceMessage {
                 Section {
                     Label(message, systemImage: "info.circle.fill")
@@ -103,6 +119,9 @@ struct SystemView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle("System")
+        .sheet(isPresented: $showsSettings) {
+            SettingsView()
+        }
         .refreshable { await model.refreshServices() }
         .task {
             if model.services == nil { await model.refreshServices() }
@@ -113,6 +132,8 @@ struct SystemView: View {
                 showsFirewallLog = true
             } else if ProcessInfo.processInfo.arguments.contains("-demoActivity") {
                 showsActivity = true
+            } else if ProcessInfo.processInfo.arguments.contains("-demoSettings") {
+                showsSettings = true
             }
             #endif
         }
