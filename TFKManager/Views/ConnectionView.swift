@@ -40,7 +40,7 @@ struct ConnectionView: View {
                             ProgressView()
                                 .controlSize(.small)
                         }
-                        Text(model.isConnecting ? "Anmeldung läuft…" : "Anmelden")
+                        Text(model.isConnecting ? String(localized: "Anmeldung läuft…") : String(localized: "Anmelden"))
                         Spacer()
                     }
                 }

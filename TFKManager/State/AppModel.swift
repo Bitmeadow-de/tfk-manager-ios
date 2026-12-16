@@ -25,6 +25,9 @@ final class AppModel {
     var connection: Connection?
     var pendingCertificate: PendingCertificate?
     var errorMessage: String?
+    var leases: ApplianceLeases?
+    var isLoadingLeases = false
+    var ranges: [LeaseNetwork: AddressRange] = [:]
 
     /// Kept only between a certificate prompt and the retry, so trusting a certificate does not
     /// ask for the password a second time.
@@ -129,12 +132,44 @@ final class AppModel {
         attemptPassword = nil
         password = ""
         errorMessage = nil
+        leases = nil
+        ranges = [:]
+    }
+
+    func refreshLeases() async {
+        guard let api = connection?.api, !isLoadingLeases else { return }
+        isLoadingLeases = true
+        defer { isLoadingLeases = false }
+        do {
+            leases = try await api.loadLeases()
+            errorMessage = nil
+        } catch {
+            errorMessage = Self.message(for: error)
+        }
+    }
+
+    /// Utilisation for one network, or `nil` while no address range is configured.
+    func usage(for network: LeaseNetwork) -> NetworkUsage? {
+        guard let range = ranges[network], let leases else { return nil }
+        return NetworkUsageCalculator.usage(
+            range: range,
+            statics: leases.staticReservations.filter { $0.network == network.rawValue },
+            dynamic: leases.dynamicLeases.filter { $0.network == network.rawValue }
+        )
+    }
+
+    func saveRanges(_ ranges: [LeaseNetwork: AddressRange]) {
+        self.ranges = ranges
+        guard let origin = connection?.origin else { return }
+        RangeStore.save(ranges, origin: origin)
     }
 
     private func completeSignIn(api: ApplianceAPI, origin: URL, username: String, password: String) {
         attemptPassword = nil
         self.password = ""
         errorMessage = nil
+        leases = nil
+        ranges = RangeStore.load(origin: origin)
         remember(origin: origin, username: username, password: password)
         connection = Connection(api: api, origin: origin, username: username)
     }
@@ -174,6 +209,18 @@ final class AppModel {
                 return String(localized: "Sitzung abgelaufen. Bitte erneut anmelden.")
             case .certificateNeedsApproval:
                 return String(localized: "Das Zertifikat der Firewall ist nicht vertraut.")
+            }
+        }
+        if let error = error as? LeaseParserError {
+            switch error {
+            case .invalidJSON:
+                return String(localized: "Die Firewall hat ungültige Lease-Daten geliefert.")
+            case .missingStaticNetwork(let name):
+                return String(localized: "Die Firewall hat ein Netz nicht geliefert.") + " (\(name))"
+            case .invalidStaticLease:
+                return String(localized: "Die Firewall hat eine unvollständige Reservierung geliefert.")
+            case .missingDynamicRows:
+                return String(localized: "Die Firewall hat keine dynamischen Leases geliefert.")
             }
         }
         if let error = error as? ConnectionOriginError {

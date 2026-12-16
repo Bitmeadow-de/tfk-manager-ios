@@ -1,413 +1,710 @@
 {
-  "sourceLanguage" : "de",
-  "strings" : {
-    "Abbrechen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel"
+  "sourceLanguage": "de",
+  "strings": {
+    "Abbrechen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
           }
         }
       }
     },
-    "Abgebrochen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancelled."
+    "Abgebrochen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled."
           }
         }
       }
     },
-    "Abmelden" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign out"
+    "Abmelden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out"
           }
         }
       }
     },
-    "Adresse" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Address"
+    "Adresse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Address"
           }
         }
       }
     },
-    "Anmelden" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in"
+    "Anmelden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in"
           }
         }
       }
     },
-    "Anmeldung abgelehnt. Benutzername und Passwort prüfen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign-in was declined. Check the username and password."
+    "Anmeldung abgelehnt. Benutzername und Passwort prüfen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign-in was declined. Check the username and password."
           }
         }
       }
     },
-    "Anmeldung läuft…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Signing in…"
+    "Anmeldung läuft…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing in…"
           }
         }
       }
     },
-    "Benutzername" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Username"
+    "Benutzername": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Username"
           }
         }
       }
     },
-    "Benutzername fehlt." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Username is missing."
+    "Benutzername fehlt.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Username is missing."
           }
         }
       }
     },
-    "Bitte das Passwort eingeben." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter the password."
+    "Bitte das Passwort eingeben.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the password."
           }
         }
       }
     },
-    "Bitte eine gültige Firewall-Adresse eingeben, zum Beispiel https://firewall.schule.de." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter a valid appliance address, for example https://firewall.schule.de."
+    "Bitte eine gültige Firewall-Adresse eingeben, zum Beispiel https://firewall.schule.de.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid appliance address, for example https://firewall.schule.de."
           }
         }
       }
     },
-    "Das Passwort wird im Schlüsselbund gespeichert und mit Face ID, Touch ID oder dem Gerätecode entsperrt." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The password is stored in the Keychain and unlocked with Face ID, Touch ID or the device passcode."
+    "Das Passwort wird im Schlüsselbund gespeichert und mit Face ID, Touch ID oder dem Gerätecode entsperrt.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The password is stored in the Keychain and unlocked with Face ID, Touch ID or the device passcode."
           }
         }
       }
     },
-    "Das Zertifikat der Firewall ist nicht vertraut." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The appliance certificate is not trusted."
+    "Das Zertifikat der Firewall ist nicht vertraut.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The appliance certificate is not trusted."
           }
         }
       }
     },
-    "Der Zugriff auf den Schlüsselbund ist fehlgeschlagen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Access to the Keychain failed."
+    "Der Zugriff auf den Schlüsselbund ist fehlgeschlagen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access to the Keychain failed."
           }
         }
       }
     },
-    "Die Adresse muss mit https:// beginnen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The address must start with https://."
+    "Die Adresse muss mit https:// beginnen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The address must start with https://."
           }
         }
       }
     },
-    "Die Firewall hat einen HTTP-Fehler gemeldet." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The appliance reported an HTTP error."
+    "Die Firewall hat einen HTTP-Fehler gemeldet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The appliance reported an HTTP error."
           }
         }
       }
     },
-    "Die Firewall hat eine ungültige Weiterleitung geliefert." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The appliance returned an invalid redirect."
+    "Die Firewall hat eine ungültige Weiterleitung geliefert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The appliance returned an invalid redirect."
           }
         }
       }
     },
-    "Die Firewall hat unerwartet geantwortet." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The appliance returned an unexpected response."
+    "Die Firewall hat unerwartet geantwortet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The appliance returned an unexpected response."
           }
         }
       }
     },
-    "Die Firewall ist nicht erreichbar. Adresse und Netzwerk prüfen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The appliance is unreachable. Check the address and network."
+    "Die Firewall ist nicht erreichbar. Adresse und Netzwerk prüfen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The appliance is unreachable. Check the address and network."
           }
         }
       }
     },
-    "Die Firewall verwendet ein selbstsigniertes Zertifikat. Nur vertrauen, wenn die Adresse zu Ihrer Schule gehört." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The appliance uses a self-signed certificate. Only trust it when the address belongs to your school."
+    "Die Firewall verwendet ein selbstsigniertes Zertifikat. Nur vertrauen, wenn die Adresse zu Ihrer Schule gehört.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The appliance uses a self-signed certificate. Only trust it when the address belongs to your school."
           }
         }
       }
     },
-    "Die Lease-Übersicht folgt im nächsten Schritt." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The lease overview follows in the next step."
+    "Die Verbindung ist fehlgeschlagen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The connection failed."
           }
         }
       }
     },
-    "Die Verbindung ist fehlgeschlagen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The connection failed."
+    "Firewall": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Firewall"
           }
         }
       }
     },
-    "Firewall" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Firewall"
+    "Nur die Adresse der Firewall eingeben, ohne Pfad, Abfrage oder Zugangsdaten.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter only the appliance address, without a path, query or credentials."
           }
         }
       }
     },
-    "Nur die Adresse der Firewall eingeben, ohne Pfad, Abfrage oder Zugangsdaten." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter only the appliance address, without a path, query or credentials."
+    "Passwort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Password"
           }
         }
       }
     },
-    "Passwort" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Password"
+    "Passwort auf diesem Gerät speichern": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save password on this device"
           }
         }
       }
     },
-    "Passwort auf diesem Gerät speichern" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save password on this device"
+    "Passwort für die Firewall eingeben.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the password for the appliance."
           }
         }
       }
     },
-    "Passwort für die Firewall eingeben." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter the password for the appliance."
+    "Port 81 wird ergänzt, wenn keiner angegeben ist. Selbstsignierte Zertifikate werden nach Prüfung des Fingerabdrucks vertraut.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port 81 is added when none is given. Self-signed certificates are trusted after the fingerprint has been checked."
           }
         }
       }
     },
-    "Port 81 wird ergänzt, wenn keiner angegeben ist. Selbstsignierte Zertifikate werden nach Prüfung des Fingerabdrucks vertraut." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Port 81 is added when none is given. Self-signed certificates are trusted after the fingerprint has been checked."
+    "SHA-256-Fingerabdruck": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SHA-256 fingerprint"
           }
         }
       }
     },
-    "SHA-256-Fingerabdruck" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SHA-256 fingerprint"
+    "Sitzung abgelaufen. Bitte erneut anmelden.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session expired. Please sign in again."
           }
         }
       }
     },
-    "Sitzung abgelaufen. Bitte erneut anmelden." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Session expired. Please sign in again."
+    "Vergleiche den Fingerabdruck mit dem Eintrag in OPNsense unter System → Vertrauen → Zertifikate.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare the fingerprint with the entry in OPNsense under System → Trust → Certificates."
           }
         }
       }
     },
-    "TFK Manager" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TFK Manager"
+    "Vertrauen und anmelden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trust and sign in"
           }
         }
       }
     },
-    "Verbindung" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connection"
+    "Zertifikat prüfen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review certificate"
           }
         }
       }
     },
-    "Verbunden" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connected"
+    "https://firewall.schule.de": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://firewall.schule.de"
           }
         }
       }
     },
-    "Vergleiche den Fingerabdruck mit dem Eintrag in OPNsense unter System → Vertrauen → Zertifikate." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compare the fingerprint with the entry in OPNsense under System → Trust → Certificates."
+    "Aktuelle Leases": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leases"
           }
         }
       }
     },
-    "Vertrauen und anmelden" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trust and sign in"
+    "Name, IP oder MAC": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name, IP or MAC"
           }
         }
       }
     },
-    "Zertifikat prüfen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Review certificate"
+    "Aktualisieren": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh"
           }
         }
       }
     },
-    "https://firewall.schule.de" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "https://firewall.schule.de"
+    "Adressbereiche": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Address ranges"
+          }
+        }
+      }
+    },
+    "Adressbereich festlegen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set address range"
+          }
+        }
+      }
+    },
+    "Auslastung": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisation"
+          }
+        }
+      }
+    },
+    "belegt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "used"
+          }
+        }
+      }
+    },
+    "Statisch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Static"
+          }
+        }
+      }
+    },
+    "Dynamisch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dynamic"
+          }
+        }
+      }
+    },
+    "Frei": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free"
+          }
+        }
+      }
+    },
+    "reservierte Adressen werden dynamisch an andere Geräte vergeben": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reserved addresses are handed out dynamically to other devices"
+          }
+        }
+      }
+    },
+    "Keine Geräte in diesem Netz.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No devices in this network."
+          }
+        }
+      }
+    },
+    "Die Firewall hat keine Reservierungen oder dynamischen Leases geliefert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The appliance returned no reservations or dynamic leases."
+          }
+        }
+      }
+    },
+    "Keine Leases": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No leases"
+          }
+        }
+      }
+    },
+    "Keine Leases geladen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No leases loaded"
+          }
+        }
+      }
+    },
+    "Erneut versuchen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        }
+      }
+    },
+    "Leases werden geladen…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading leases…"
+          }
+        }
+      }
+    },
+    "Ohne Namen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No name"
+          }
+        }
+      }
+    },
+    "Online": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online"
+          }
+        }
+      }
+    },
+    "Offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline"
+          }
+        }
+      }
+    },
+    "Erste Adresse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First address"
+          }
+        }
+      }
+    },
+    "Letzte Adresse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last address"
+          }
+        }
+      }
+    },
+    "Sichern": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        }
+      }
+    },
+    "Zum Beispiel 10.0.0.100 bis 10.0.0.199.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For example 10.0.0.100 to 10.0.0.199."
+          }
+        }
+      }
+    },
+    "Optional. Ohne Bereich wird für dieses Netz keine Auslastung berechnet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional. Without a range no utilisation is calculated for this network."
+          }
+        }
+      }
+    },
+    "Die Auslastung vergleicht die Lease-Adressen mit diesen Bereichen (DHCP-Bereich je Netz).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisation compares the lease addresses with these ranges (the DHCP range of each network)."
+          }
+        }
+      }
+    },
+    "Der Adressbereich ist ungültig. Erste Adresse, letzte Adresse und Reihenfolge prüfen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The address range is invalid. Check the first address, the last address and their order."
+          }
+        }
+      }
+    },
+    "Die Firewall hat ungültige Lease-Daten geliefert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The appliance returned invalid lease data."
+          }
+        }
+      }
+    },
+    "Die Firewall hat ein Netz nicht geliefert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The appliance did not return a network."
+          }
+        }
+      }
+    },
+    "Die Firewall hat eine unvollständige Reservierung geliefert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The appliance returned an incomplete reservation."
+          }
+        }
+      }
+    },
+    "Die Firewall hat keine dynamischen Leases geliefert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The appliance returned no dynamic leases."
           }
         }
       }
     }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

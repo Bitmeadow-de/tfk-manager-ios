@@ -8,7 +8,7 @@ struct RootView: View {
             if model.connection == nil {
                 ConnectionView()
             } else {
-                ConnectedView()
+                LeasesView()
             }
         }
         .environment(model)
