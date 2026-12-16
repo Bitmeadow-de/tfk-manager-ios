@@ -61,16 +61,25 @@ final class ApplianceAPI: @unchecked Sendable {
     private let password: String
     private let delegate: TLSChallengeDelegate
     private let session: URLSession
+    private let streamConfiguration: URLSessionConfiguration
     private let stateLock = NSLock()
     private var csrfToken: String?
     private var generation = 0
 
-    private init(origin: URL, username: String, password: String, delegate: TLSChallengeDelegate, session: URLSession) {
+    private init(
+        origin: URL,
+        username: String,
+        password: String,
+        delegate: TLSChallengeDelegate,
+        session: URLSession,
+        streamConfiguration: URLSessionConfiguration
+    ) {
         self.origin = origin
         self.username = username
         self.password = password
         self.delegate = delegate
         self.session = session
+        self.streamConfiguration = streamConfiguration
     }
 
     static func signIn(
@@ -87,12 +96,16 @@ final class ApplianceAPI: @unchecked Sendable {
         configuration.timeoutIntervalForRequest = 30
         configuration.timeoutIntervalForResource = 60
         let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+        // Long-lived SSE connection: no short resource timeout, the stale watchdog closes it.
+        let streamConfiguration = (configuration.copy() as? URLSessionConfiguration) ?? configuration
+        streamConfiguration.timeoutIntervalForResource = 900
         let client = ApplianceAPI(
             origin: origin,
             username: username,
             password: password,
             delegate: delegate,
-            session: session
+            session: session,
+            streamConfiguration: streamConfiguration
         )
         try await client.authenticate()
         return client
@@ -163,6 +176,58 @@ final class ApplianceAPI: @unchecked Sendable {
             throw ApplianceWriteError.rejected(detail)
         }
         throw ApplianceWriteError.uncertain(detail)
+    }
+
+    /// Opens the live firewall log stream and forwards events until the stream ends, the task
+    /// is cancelled or the watchdog closes it. An expired session re-authenticates once.
+    func streamFirewallEvents(
+        onConnected: @escaping @Sendable () async -> Void,
+        onEvent: @escaping @Sendable (FirewallEvent) async -> Void
+    ) async throws {
+        let seen = currentGeneration()
+        do {
+            try await openFirewallStream(onConnected: onConnected, onEvent: onEvent)
+        } catch FirewallStreamError.expired {
+            try await refresh(ifUnchangedSince: seen)
+            try await openFirewallStream(onConnected: onConnected, onEvent: onEvent)
+        }
+    }
+
+    private func openFirewallStream(
+        onConnected: @escaping @Sendable () async -> Void,
+        onEvent: @escaping @Sendable (FirewallEvent) async -> Void
+    ) async throws {
+        let client = FirewallStreamClient(configuration: streamConfiguration)
+        do {
+            for try await message in client.open(request: streamRequest()) {
+                switch message {
+                case .connected:
+                    await onConnected()
+                case .event(let event):
+                    await onEvent(event)
+                }
+            }
+        } catch {
+            if let fingerprint = delegate.unapprovedFingerprint {
+                throw ApplianceAPIError.certificateNeedsApproval(fingerprint)
+            }
+            throw error
+        }
+        throw FirewallStreamError.closed
+    }
+
+    private func streamRequest() -> URLRequest {
+        var request = URLRequest(url: url("api/diagnostics/firewall/streamLog"))
+        request.httpMethod = "GET"
+        request.setValue("text/event-stream, application/json, */*", forHTTPHeaderField: "Accept")
+        request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+        request.setValue(origin.absoluteString, forHTTPHeaderField: "Origin")
+        request.setValue(url("ui/diagnostics/firewall/log").absoluteString, forHTTPHeaderField: "Referer")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        if let csrf = currentCSRF() {
+            request.setValue(csrf, forHTTPHeaderField: "X-CSRFToken")
+        }
+        return request
     }
 
     /// Core services and their state.
