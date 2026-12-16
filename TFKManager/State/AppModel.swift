@@ -28,10 +28,12 @@ final class AppModel {
     var leases: ApplianceLeases?
     var isLoadingLeases = false
     var ranges: [LeaseNetwork: AddressRange] = [:]
+    var peaks: [LeaseNetwork: UsagePeak] = [:]
 
     /// Kept only between a certificate prompt and the retry, so trusting a certificate does not
     /// ask for the password a second time.
     private var attemptPassword: String?
+    private var loggedUsage: [LeaseNetwork: NetworkUsage] = [:]
 
     init() {
         if let profile = ProfileStore.load() {
@@ -39,6 +41,21 @@ final class AppModel {
             username = profile.username
             remembersPassword = profile.remembersPassword
         }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-demoLeases") {
+            loadDemoLeases()
+        }
+        #endif
+    }
+
+    /// Signed in, or showing the debug fixture for screenshots and previews.
+    var showsLeases: Bool {
+        if connection != nil { return true }
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("-demoLeases")
+        #else
+        return false
+        #endif
     }
 
     var canSubmit: Bool {
@@ -134,6 +151,8 @@ final class AppModel {
         errorMessage = nil
         leases = nil
         ranges = [:]
+        peaks = [:]
+        loggedUsage = [:]
     }
 
     func refreshLeases() async {
@@ -143,6 +162,7 @@ final class AppModel {
         do {
             leases = try await api.loadLeases()
             errorMessage = nil
+            recordUsage(origin: api.origin)
         } catch {
             errorMessage = Self.message(for: error)
         }
@@ -164,12 +184,51 @@ final class AppModel {
         RangeStore.save(ranges, origin: origin)
     }
 
+    func peak(for network: LeaseNetwork) -> UsagePeak? {
+        peaks[network]
+    }
+
+    /// The append-only CSV, once at least one sample has been recorded.
+    var usageExportURL: URL? {
+        guard let origin = connection?.origin,
+              let url = UsageLogStore.fileURL(origin: origin),
+              FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return url
+    }
+
+    private func recordUsage(origin: URL) {
+        let now = Date()
+        var peaks = self.peaks
+        var samples: [UsageSample] = []
+        for network in LeaseNetwork.allCases {
+            guard let usage = usage(for: network) else { continue }
+            if let peak = peaks[network] {
+                if usage.used > peak.used {
+                    peaks[network] = UsagePeak(used: usage.used, at: now)
+                }
+            } else {
+                peaks[network] = UsagePeak(used: usage.used, at: now)
+            }
+            if loggedUsage[network] != usage {
+                loggedUsage[network] = usage
+                samples.append(UsageSample(timestamp: now, network: network.rawValue, usage: usage))
+            }
+        }
+        if peaks != self.peaks {
+            self.peaks = peaks
+            PeakStore.save(peaks, origin: origin)
+        }
+        UsageLogStore.append(samples, origin: origin)
+    }
+
     private func completeSignIn(api: ApplianceAPI, origin: URL, username: String, password: String) {
         attemptPassword = nil
         self.password = ""
         errorMessage = nil
         leases = nil
         ranges = RangeStore.load(origin: origin)
+        peaks = PeakStore.load(origin: origin)
+        loggedUsage = [:]
         remember(origin: origin, username: username, password: password)
         connection = Connection(api: api, origin: origin, username: username)
     }
@@ -250,3 +309,34 @@ final class AppModel {
         return String(localized: "Die Verbindung ist fehlgeschlagen.")
     }
 }
+
+#if DEBUG
+extension AppModel {
+    /// Sample data for screenshots and previews, never used against a real appliance.
+    func loadDemoLeases() {
+        ranges = [
+            .green: AddressRange(start: "10.20.0.100", end: "10.20.0.199")!,
+            .byod: AddressRange(start: "10.30.0.100", end: "10.30.0.199")!
+        ]
+        leases = ApplianceLeases(
+            staticReservations: [
+                Lease(network: LeaseNetwork.green.rawValue, ip: "10.20.0.10", mac: "00:1A:2B:3C:4D:01", hostname: "beamer-aula", kind: .staticReservation),
+                Lease(network: LeaseNetwork.green.rawValue, ip: "10.20.0.11", mac: "00:1A:2B:3C:4D:02", hostname: "drucker-sekretariat", kind: .staticReservation),
+                Lease(network: LeaseNetwork.green.rawValue, ip: "10.20.0.105", mac: "00:1A:2B:3C:4D:03", hostname: "whiteboard-2.3", kind: .staticReservation),
+                Lease(network: LeaseNetwork.byod.rawValue, ip: "10.30.0.10", mac: "00:1A:2B:3C:4D:04", hostname: "ap-lehrerzimmer", kind: .staticReservation)
+            ],
+            dynamicLeases: [
+                Lease(network: LeaseNetwork.green.rawValue, ip: "10.20.0.105", mac: "AA:BB:CC:00:11:22", hostname: "schueler-ipad-17", kind: .dynamic, isOnline: true, status: "active"),
+                Lease(network: LeaseNetwork.green.rawValue, ip: "10.20.0.112", mac: "AA:BB:CC:00:11:23", hostname: "schueler-ipad-04", kind: .dynamic, isOnline: true, status: "active"),
+                Lease(network: LeaseNetwork.green.rawValue, ip: "10.20.0.121", mac: "AA:BB:CC:00:11:24", hostname: "", kind: .dynamic, isOnline: false, status: "expired"),
+                Lease(network: LeaseNetwork.byod.rawValue, ip: "10.30.0.141", mac: "AA:BB:CC:00:11:25", hostname: "iPhone-von-Meyer", kind: .dynamic, isOnline: true, status: "active"),
+                Lease(network: LeaseNetwork.byod.rawValue, ip: "10.30.0.142", mac: "AA:BB:CC:00:11:26", hostname: "iPad-Elternabend", kind: .dynamic, isOnline: true, status: "active")
+            ]
+        )
+        peaks = [
+            .green: UsagePeak(used: 74, at: Date().addingTimeInterval(-86_400 * 12)),
+            .byod: UsagePeak(used: 41, at: Date().addingTimeInterval(-86_400 * 3))
+        ]
+    }
+}
+#endif

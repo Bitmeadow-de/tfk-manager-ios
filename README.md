@@ -6,8 +6,9 @@ is the mobile port of [tfk-manager-rust](https://github.com/Borega/tfk-manager-r
 the desktop app remains the reference for behaviour and API usage.
 
 Status: connection flow with certificate trust on first use, Keychain-backed
-credentials, and the lease overview with utilisation and misuse warnings are in
-place. Peak history, inventory comparison and conversion are next.
+credentials, and the lease overview with utilisation, misuse warnings, peak
+history and CSV export are in place. Inventory comparison (core logic and tests
+done, screen next) and dynamic → static conversion follow.
 
 ## Requirements
 
@@ -56,9 +57,10 @@ it is ported in phases:
 1. ~~Connection flow with certificate trust on first use, stored in the Keychain
    and gated by Face ID / Touch ID / passcode.~~ Done.
 2. ~~Lease overview: static reservations and dynamic leases per network, capacity
-   and misuse warnings, pull to refresh.~~ Done (address ranges are configured in
-   the app; peak history and CSV export are still missing).
-3. Inventory comparison, dynamic → static conversion.
+   and misuse warnings, peak history, CSV export, pull to refresh.~~ Done
+   (address ranges are configured in the app).
+3. Inventory comparison, dynamic → static conversion. Core comparison and CSV
+   import are done; the screen and the conversion step follow.
 4. Firewall log, services and the system log reader.
 
 The HTTP layer is designed for direct appliance login first; the delegated

@@ -89,9 +89,14 @@ struct LeasesView: View {
                 Text(verbatim: "\(String(localized: "Statisch")) \(usage.statics) · \(String(localized: "Dynamisch")) \(usage.dynamic) · \(String(localized: "Frei")) \(usage.free)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if let peak = model.peak(for: network), peak.used > 0 {
+                    Text(verbatim: "\(String(localized: "Höchststand")): \(peak.used) · \(peak.at.formatted(date: .abbreviated, time: .shortened))")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
                 if usage.clashes > 0 {
                     Label {
-                        Text(verbatim: "\(usage.clashes) " + String(localized: "reservierte Adressen werden dynamisch an andere Geräte vergeben"))
+                        Text(verbatim: "\(String(localized: "Reservierungskonflikte")): \(usage.clashes)")
                     } icon: {
                         Image(systemName: "exclamationmark.triangle.fill")
                     }
@@ -143,6 +148,11 @@ struct LeasesView: View {
             Menu {
                 Button("Adressbereiche", systemImage: "slider.horizontal.3") {
                     showsRanges = true
+                }
+                if let exportURL = model.usageExportURL {
+                    ShareLink(item: exportURL) {
+                        Label("Auslastung exportieren…", systemImage: "square.and.arrow.up")
+                    }
                 }
                 Button("Abmelden", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
                     model.signOut()

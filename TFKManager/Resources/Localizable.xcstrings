@@ -474,17 +474,6 @@
         }
       }
     },
-    "reservierte Adressen werden dynamisch an andere Geräte vergeben": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "reserved addresses are handed out dynamically to other devices"
-          }
-        }
-      }
-    },
     "Keine Geräte in diesem Netz.": {
       "extractionState": "manual",
       "localizations": {
@@ -701,6 +690,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "The appliance returned no dynamic leases."
+          }
+        }
+      }
+    },
+    "Höchststand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peak"
+          }
+        }
+      }
+    },
+    "Auslastung exportieren…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export utilisation…"
+          }
+        }
+      }
+    },
+    "Reservierungskonflikte": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reservation conflicts"
           }
         }
       }

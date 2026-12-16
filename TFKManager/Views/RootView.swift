@@ -5,10 +5,10 @@ struct RootView: View {
 
     var body: some View {
         NavigationStack {
-            if model.connection == nil {
-                ConnectionView()
-            } else {
+            if model.showsLeases {
                 LeasesView()
+            } else {
+                ConnectionView()
             }
         }
         .environment(model)
