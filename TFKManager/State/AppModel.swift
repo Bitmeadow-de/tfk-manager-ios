@@ -6,7 +6,7 @@ import TFKManagerCore
 @Observable
 final class AppModel {
     struct Connection {
-        let api: ApplianceAPI
+        let api: any ApplianceBackend
         let origin: URL
         let username: String
     }
@@ -32,6 +32,7 @@ final class AppModel {
     var inventory: [LeaseNetwork: [InventoryStore.Role: InventoryStore.Source]] = [:]
     var inventoryError: String?
     let firewall = FirewallLogModel()
+    var runHistory: [RunLogEntry] = []
     var isWriting = false
     var writeMessage: String?
     var writeError: String?
@@ -54,6 +55,7 @@ final class AppModel {
             remembersPassword = profile.remembersPassword
         }
         reloadInventory()
+        runHistory = RunLogStore.load()
         #if DEBUG
         isDemo = ProcessInfo.processInfo.arguments.contains("-demoLeases")
         if isDemo {
@@ -332,6 +334,7 @@ final class AppModel {
         defer { isWriting = false }
         do {
             try await api.applyReservation(change)
+            recordRun(["OK · " + Self.describe(change)])
             await refreshLeases()
             writeMessage = String(localized: "Reservierung gespeichert.")
             return true
@@ -401,6 +404,7 @@ final class AppModel {
                 break
             }
         }
+        recordRun(lines)
         await refreshLeases()
         writeMessage = String(localized: "Stapel abgeschlossen.")
         return lines
@@ -443,6 +447,12 @@ final class AppModel {
         return url
     }
 
+    func recordRun(_ lines: [String]) {
+        guard !lines.isEmpty else { return }
+        RunLogStore.append(lines)
+        runHistory = RunLogStore.load()
+    }
+
     private func recordUsage(origin: URL) {
         let now = Date()
         var peaks = self.peaks
@@ -468,7 +478,7 @@ final class AppModel {
         UsageLogStore.append(samples, origin: origin)
     }
 
-    private func completeSignIn(api: ApplianceAPI, origin: URL, username: String, password: String) {
+    private func completeSignIn(api: any ApplianceBackend, origin: URL, username: String, password: String) {
         attemptPassword = nil
         self.password = ""
         errorMessage = nil

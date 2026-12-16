@@ -11,8 +11,10 @@ and CSV export, the inventory comparison (CSV import, live snapshot, status
 filters), single dynamic → static conversion with conflict review, and a System
 tab with service control, a core-log reader, the live firewall log stream and
 network activity analysis are in place, including reviewed bulk reservation
-changes (add/update/delete with precheck, dry run and stop-on-uncertain). The
-delegated-server audience follows.
+changes (add/update/delete with precheck, dry run and stop-on-uncertain) plus
+local run history. The delegated-server mode is the main remaining desktop
+feature; the HTTP layer sits behind the `ApplianceBackend` protocol so it can
+be added as another implementation without touching the screens.
 
 ## Requirements
 
@@ -48,9 +50,9 @@ xcodebuild -project TFKManager.xcodeproj -scheme TFKManager \
 | Path | Contents |
 |------|----------|
 | `Packages/TFKManagerCore` | Platform-independent logic: origin normalisation, lease parsing, address ranges and utilisation (Swift Testing tests) |
-| `TFKManager/Services` | `ApplianceAPI` (OPNsense session with re-login), `FirewallStream` (SSE client), `TLSChallengeDelegate` (trust on first use), `SecureStore`/`CredentialStore` (Keychain), `RangeStore` (address ranges), `InventoryStore`/`UsageStore` (inventory CSV, usage history) |
+| `TFKManager/Services` | `ApplianceBackend` protocol, `ApplianceAPI` (OPNsense session with re-login), `FirewallStream` (SSE client), `TLSChallengeDelegate` (trust on first use), `SecureStore`/`CredentialStore` (Keychain), `RangeStore` (address ranges), `InventoryStore`/`UsageStore`/`RunLogStore` (inventory CSV, usage history, run history) |
 | `TFKManager/State` | `AppModel`: connection, certificate approval, saved profile, leases, ranges |
-| `TFKManager/Views` | SwiftUI screens (connection, certificate trust, leases, address ranges, inventory, conversion/bulk review, system/services, log reader, firewall log, network activity) |
+| `TFKManager/Views` | SwiftUI screens (connection, certificate trust, leases, address ranges, inventory, conversion/bulk review, system/services, log reader, firewall log, network activity, run history) |
 | `TFKManager/Resources` | Asset catalog and string catalog (German source language, English translations) |
 
 ## Roadmap
@@ -75,7 +77,11 @@ it is ported in phases:
    direct connection only. The delegated-server audience follows.
 
 The HTTP layer is designed for direct appliance login first; the delegated
-`tfk-manager-server` audience is intended to be added without a rewrite.
+`tfk-manager-server` audience is intended to be added without a rewrite. Every
+screen talks to `ApplianceBackend`; `ApplianceAPI` is the direct OPNsense
+implementation. The delegated backend (server login, refresh tokens, HMAC
+signed `/api/proxy/execute` operations, server analysis endpoints) is not
+implemented yet.
 
 ## Security notes
 

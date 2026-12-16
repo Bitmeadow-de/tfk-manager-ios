@@ -2652,17 +2652,6 @@
         }
       }
     },
-    "Verbindet Leases mit den Live-Ereignissen des Firewall-Logs: Aktivität je Segment, Risiko und unbekannte private Adressen.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Combines leases with live firewall log events: activity per segment, risk and unknown private addresses."
-          }
-        }
-      }
-    },
     "Ausgewertete Ereignisse": {
       "extractionState": "manual",
       "localizations": {
@@ -2901,6 +2890,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "low identity confidence"
+          }
+        }
+      }
+    },
+    "Verbindet Leases mit den Live-Ereignissen des Firewall-Logs: Aktivität je Segment, Risiko und unbekannte private Adressen. Der Verlauf zeigt aufgezeichnete Änderungen und Stapelergebnisse.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Combines leases with live firewall log events: activity per segment, risk and unknown private addresses. The history shows recorded changes and batch results."
+          }
+        }
+      }
+    },
+    "Verlauf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History"
+          }
+        }
+      }
+    },
+    "Noch keine Einträge.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No entries yet."
+          }
+        }
+      }
+    },
+    "Verlauf exportieren": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export history"
           }
         }
       }

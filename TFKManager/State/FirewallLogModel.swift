@@ -33,7 +33,7 @@ final class FirewallLogModel {
     private var failures = 0
     private var lastActivity = Date.distantPast
 
-    func start(api: ApplianceAPI) {
+    func start(api: any ApplianceBackend) {
         guard runTask == nil else { return }
         failures = 0
         runToken &+= 1
@@ -104,7 +104,7 @@ final class FirewallLogModel {
 
     // MARK: - Stream loop
 
-    private func run(api: ApplianceAPI, token: Int) async {
+    private func run(api: any ApplianceBackend, token: Int) async {
         isRunning = true
         defer {
             if runToken == token {

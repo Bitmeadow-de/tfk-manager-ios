@@ -218,6 +218,7 @@ struct BulkReviewView: View {
             ]
             preview.append(contentsOf: batch.operations.map { "Probelauf · " + AppModel.describe(operationChange($0)) })
             lines = preview
+            model.recordRun(preview)
             return
         }
         isApplying = true

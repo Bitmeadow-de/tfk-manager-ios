@@ -52,7 +52,7 @@ enum ApplianceWriteError: LocalizedError, Equatable {
 
 /// Signed-in OPNsense session. Mirrors the desktop client: browser-like headers, a re-login once
 /// when the GUI session expires, and certificate trust delegated to `TLSChallengeDelegate`.
-final class ApplianceAPI: @unchecked Sendable {
+final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
     let origin: URL
     let username: String
 

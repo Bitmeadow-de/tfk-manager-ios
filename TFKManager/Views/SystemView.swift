@@ -7,6 +7,7 @@ struct SystemView: View {
     @State private var showsLogReader = false
     @State private var showsFirewallLog = false
     @State private var showsActivity = false
+    @State private var showsHistory = false
 
     struct PendingServiceAction: Identifiable {
         let id = UUID()
@@ -77,10 +78,25 @@ struct SystemView: View {
                 .navigationDestination(isPresented: $showsActivity) {
                     NetworkActivityView()
                 }
+                Button {
+                    showsHistory = true
+                } label: {
+                    HStack {
+                        Label("Verlauf", systemImage: "clock.arrow.circlepath")
+                        Spacer()
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                .tint(.primary)
+                .navigationDestination(isPresented: $showsHistory) {
+                    HistoryView()
+                }
             } header: {
                 Text("Analyse")
             } footer: {
-                Text("Verbindet Leases mit den Live-Ereignissen des Firewall-Logs: Aktivität je Segment, Risiko und unbekannte private Adressen.")
+                Text("Verbindet Leases mit den Live-Ereignissen des Firewall-Logs: Aktivität je Segment, Risiko und unbekannte private Adressen. Der Verlauf zeigt aufgezeichnete Änderungen und Stapelergebnisse.")
             }
 
             servicesSection
