@@ -34,6 +34,10 @@ final class AppModel {
     var isWriting = false
     var writeMessage: String?
     var writeError: String?
+    var services: [ApplianceService]?
+    var isLoadingServices = false
+    var isActingOnService = false
+    var serviceMessage: String?
     /// Screenshot and preview fixture; never used against an appliance.
     private(set) var isDemo = false
 
@@ -157,6 +161,10 @@ final class AppModel {
         ranges = [:]
         peaks = [:]
         loggedUsage = [:]
+        services = nil
+        serviceMessage = nil
+        writeMessage = nil
+        writeError = nil
     }
 
     func refreshLeases() async {
@@ -245,6 +253,51 @@ final class AppModel {
     /// Imported CSV wins; otherwise the live snapshot stands in for the existing inventory.
     func existingInventory(for network: LeaseNetwork) -> InventoryStore.Source? {
         inventorySource(for: network, role: .existing) ?? liveInventory(for: network)
+    }
+
+    // MARK: - Services
+
+    func refreshServices() async {
+        guard let api = connection?.api, !isLoadingServices else { return }
+        isLoadingServices = true
+        defer { isLoadingServices = false }
+        do {
+            services = try await api.loadServices()
+            serviceMessage = nil
+        } catch {
+            if services != nil { serviceMessage = Self.message(for: error) }
+        }
+    }
+
+    func performServiceAction(_ action: ServiceAction, on service: ApplianceService) async {
+        guard let api = connection?.api, !isActingOnService else { return }
+        guard action.isAvailable(service) else {
+            serviceMessage = String(localized: "Diese Aktion ist für den Dienst nicht verfügbar.")
+            return
+        }
+        isActingOnService = true
+        serviceMessage = String(localized: "Aktion läuft…")
+        defer { isActingOnService = false }
+        do {
+            try await api.serviceAction(action, id: service.id)
+            try? await Task.sleep(for: .seconds(2))
+            let rows = try? await api.loadServices()
+            if let rows { services = rows }
+            let now = rows?.first { $0.id == service.id }?.running ?? service.running
+            serviceMessage = String(localized: "Dienst aktualisiert: ") + "\(service.name) · \(Self.serviceState(before: service.running, after: now))"
+        } catch {
+            serviceMessage = Self.message(for: error)
+            if case ApplianceWriteError.uncertain = error {
+                let rows = try? await api.loadServices()
+                if let rows { services = rows }
+            }
+        }
+    }
+
+    private static func serviceState(before: Bool, after: Bool) -> String {
+        let was = before ? String(localized: "läuft") : String(localized: "gestoppt")
+        let now = after ? String(localized: "läuft") : String(localized: "gestoppt")
+        return "\(was) → \(now)"
     }
 
     // MARK: - Conversion
@@ -389,6 +442,17 @@ final class AppModel {
                 return String(localized: "Die Firewall hat keine dynamischen Leases geliefert.")
             }
         }
+        if error is ServiceParserError {
+            return String(localized: "Die Firewall hat keine Dienstliste geliefert.")
+        }
+        if let error = error as? SystemLogError {
+            switch error {
+            case .invalidLogName:
+                return String(localized: "Der Protokollname ist ungültig.")
+            case .invalidJSON, .missingRows:
+                return String(localized: "Dieses Protokoll kann auf der Firewall nicht gelesen werden.")
+            }
+        }
         if let error = error as? ApplianceWriteError {
             switch error {
             case .rejected(let detail):
@@ -457,6 +521,12 @@ extension AppModel {
         peaks = [
             .green: UsagePeak(used: 74, at: Date().addingTimeInterval(-86_400 * 12)),
             .byod: UsagePeak(used: 41, at: Date().addingTimeInterval(-86_400 * 3))
+        ]
+        services = [
+            ApplianceService(id: "dhcpd", name: "dhcpd", description: "ISC DHCPv4 server", running: true, locked: true),
+            ApplianceService(id: "unbound", name: "unbound", description: "Unbound DNS resolver", running: true, locked: false),
+            ApplianceService(id: "nginx", name: "nginx", description: "Web server", running: false, locked: false),
+            ApplianceService(id: "cron", name: "cron", description: "Scheduled jobs", running: true, locked: false)
         ]
         inventory[.green] = [
             .incoming: InventoryStore.Source(

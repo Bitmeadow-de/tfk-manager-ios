@@ -8,8 +8,9 @@ the desktop app remains the reference for behaviour and API usage.
 Status: connection flow with certificate trust on first use, Keychain-backed
 credentials, the lease overview with utilisation, misuse warnings, peak history
 and CSV export, the inventory comparison (CSV import, live snapshot, status
-filters) and single dynamic → static conversion with conflict review are in
-place. Bulk operations, firewall log, services and logs follow.
+filters), single dynamic → static conversion with conflict review, and a System
+tab with service control and a core-log reader are in place. Bulk operations
+and the live firewall log follow.
 
 ## Requirements
 
@@ -47,7 +48,7 @@ xcodebuild -project TFKManager.xcodeproj -scheme TFKManager \
 | `Packages/TFKManagerCore` | Platform-independent logic: origin normalisation, lease parsing, address ranges and utilisation (Swift Testing tests) |
 | `TFKManager/Services` | `ApplianceAPI` (OPNsense session with re-login), `TLSChallengeDelegate` (trust on first use), `SecureStore`/`CredentialStore` (Keychain), `RangeStore` (address ranges) |
 | `TFKManager/State` | `AppModel`: connection, certificate approval, saved profile, leases, ranges |
-| `TFKManager/Views` | SwiftUI screens (connection, certificate trust, leases, address ranges, inventory) |
+| `TFKManager/Views` | SwiftUI screens (connection, certificate trust, leases, address ranges, inventory, conversion, system/services, log reader) |
 | `TFKManager/Resources` | Asset catalog and string catalog (German source language, English translations) |
 
 ## Roadmap
@@ -64,7 +65,10 @@ it is ported in phases:
    converting dynamic leases into static reservations (conflict review, free
    IP/name suggestions, confirmation before the write).~~ Done. Bulk operations
    (update/delete several reservations, rollback) are still missing.
-4. Firewall log, services and the system log reader.
+4. ~~Services (start, restart, stop with confirmation and protected core
+   services) and the core-log reader (log picker, severity, paging, search,
+   CSV export, auto-refresh).~~ Done, direct connection only. Firewall log live
+   stream and the delegated-server audience follow.
 
 The HTTP layer is designed for direct appliance login first; the delegated
 `tfk-manager-server` audience is intended to be added without a rewrite.

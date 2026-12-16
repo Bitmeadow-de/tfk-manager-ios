@@ -165,6 +165,87 @@ final class ApplianceAPI: @unchecked Sendable {
         throw ApplianceWriteError.uncertain(detail)
     }
 
+    /// Core services and their state.
+    func loadServices() async throws -> [ApplianceService] {
+        let data = try await get("api/core/service/search")
+        return try ServiceParser.parse(data)
+    }
+
+    /// Starts, restarts or stops one service. Sent at most once: a lost reply is reported as
+    /// uncertain so the caller refreshes the list instead of repeating the action.
+    func serviceAction(_ action: ServiceAction, id: String) async throws {
+        guard ServiceParser.isValidID(id) else {
+            throw ApplianceWriteError.rejected("Invalid service id.")
+        }
+        let request = serviceRequest(action, id: id)
+        let data: Data
+        let response: HTTPURLResponse
+        do {
+            (data, response) = try await send(request)
+        } catch let error as ApplianceAPIError {
+            throw error
+        } catch {
+            throw ApplianceWriteError.uncertain(error.localizedDescription)
+        }
+        if Self.looksExpired(response) {
+            throw ApplianceWriteError.uncertain(String(localized: "Die Sitzung ist während der Aktion abgelaufen."))
+        }
+        guard (200..<300).contains(response.statusCode) else {
+            let reply = String(data: data, encoding: .utf8) ?? ""
+            throw ApplianceWriteError.rejected("HTTP \(response.statusCode) \(reply.prefix(200))")
+        }
+    }
+
+    private func serviceRequest(_ action: ServiceAction, id: String) -> URLRequest {
+        var request = apiRequest("api/core/service/\(action.rawValue)/\(id)")
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data("{}".utf8)
+        return request
+    }
+
+    /// Reads one page of a core log. The retry after an expired session is safe: reading a log
+    /// changes nothing.
+    func loadLog(
+        _ log: String,
+        page: Int,
+        count: Int,
+        severity: String,
+        search: String
+    ) async throws -> (entries: [LogEntry], total: UInt64?) {
+        guard SystemLogCatalog.isValidName(log) else {
+            throw SystemLogError.invalidLogName
+        }
+        let body = SystemLogCatalog.requestBody(
+            log: log,
+            page: page,
+            count: count,
+            severity: severity,
+            search: search
+        )
+        let seen = currentGeneration()
+        var (data, response) = try await send(logRequest(log, body: body))
+        if Self.looksExpired(response) {
+            try await refresh(ifUnchangedSince: seen)
+            (data, response) = try await send(logRequest(log, body: body))
+            if Self.looksExpired(response) {
+                throw ApplianceAPIError.sessionExpired
+            }
+        }
+        guard (200..<300).contains(response.statusCode) else {
+            throw ApplianceAPIError.httpStatus(response.statusCode)
+        }
+        return try SystemLogParser.parse(data)
+    }
+
+    private func logRequest(_ log: String, body: Data) -> URLRequest {
+        var request = apiRequest("api/diagnostics/log/core/\(log)")
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+        return request
+    }
+
     private func writeRequest(_ change: ReservationChange) -> URLRequest {
         var request = apiRequest("api/tfk/dhcp/\(change.path)")
         request.httpMethod = "POST"
