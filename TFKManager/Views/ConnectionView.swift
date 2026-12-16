@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ConnectionView: View {
     @Environment(AppModel.self) private var model
+    @State private var savedPasswordExists = false
 
     var body: some View {
         @Bindable var model = model
@@ -25,7 +26,30 @@ struct ConnectionView: View {
             }
 
             Section {
-                Toggle("Passwort auf diesem Gerät speichern", isOn: $model.remembersPassword)
+                Toggle("Passwort speichern", isOn: Binding(
+                    get: { model.remembersPassword },
+                    set: { newValue in
+                        model.remembersPassword = newValue
+                        if !newValue {
+                            model.forgetSavedPassword()
+                        }
+                        savedPasswordExists = model.hasSavedPassword()
+                    }
+                ))
+                if savedPasswordExists {
+                    Label {
+                        Text(verbatim: "\(String(localized: "Passwort gespeichert")) · \(model.username)")
+                    } icon: {
+                        Image(systemName: "key.fill")
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    Button("Gespeichertes Passwort löschen", role: .destructive) {
+                        model.forgetSavedPassword()
+                        savedPasswordExists = model.hasSavedPassword()
+                    }
+                    .font(.footnote)
+                }
             } footer: {
                 Text("Das Passwort wird im Schlüsselbund gespeichert und mit Face ID, Touch ID oder dem Gerätecode entsperrt.")
             }
@@ -60,6 +84,9 @@ struct ConnectionView: View {
         }
         .navigationTitle("Anmelden")
         .scrollDismissesKeyboard(.interactively)
+        .onAppear { savedPasswordExists = model.hasSavedPassword() }
+        .onChange(of: model.address) { _, _ in savedPasswordExists = model.hasSavedPassword() }
+        .onChange(of: model.username) { _, _ in savedPasswordExists = model.hasSavedPassword() }
         .sheet(item: $model.pendingCertificate) { pending in
             CertificateTrustView(pending: pending) {
                 Task { await model.trustPendingCertificate() }

@@ -49,10 +49,18 @@ enum CredentialStore {
             account: passwordAccount(origin: origin, username: username),
             requireUserPresence: true
         )
+        UserDefaults.standard.set(true, forKey: passwordMarkerKey(origin: origin, username: username))
     }
 
     static func removePassword(origin: URL, username: String) throws {
         try SecureStore.remove(passwordAccount(origin: origin, username: username))
+        UserDefaults.standard.set(false, forKey: passwordMarkerKey(origin: origin, username: username))
+    }
+
+    /// True when a password was saved for this appliance and user. The marker is not a secret, so
+    /// the login screen can show the saved state without triggering a biometric prompt.
+    static func hasStoredPassword(origin: URL, username: String) -> Bool {
+        UserDefaults.standard.bool(forKey: passwordMarkerKey(origin: origin, username: username))
     }
 
     static func approvedFingerprint(origin: URL) -> String? {
@@ -98,6 +106,10 @@ enum CredentialStore {
 
     private static func fingerprintAccount(origin: URL) -> String {
         "fingerprint|\(origin.absoluteString)"
+    }
+
+    private static func passwordMarkerKey(origin: URL, username: String) -> String {
+        "passwordSaved|\(origin.absoluteString)|\(username)"
     }
 
     private static func apiAccountKey(origin: URL) -> String {

@@ -154,6 +154,26 @@ final class AppModel {
         }
     }
 
+    /// Whether a Keychain password is stored for the address and username currently entered.
+    func hasSavedPassword() -> Bool {
+        guard let origin = try? ConnectionOrigin.normalize(address) else { return false }
+        let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !user.isEmpty else { return false }
+        return CredentialStore.hasStoredPassword(origin: origin, username: user)
+    }
+
+    /// Removes the stored password for the address and username currently entered.
+    func forgetSavedPassword() {
+        guard let origin = try? ConnectionOrigin.normalize(address) else { return }
+        let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !user.isEmpty else { return }
+        do {
+            try CredentialStore.removePassword(origin: origin, username: user)
+        } catch {
+            errorMessage = Self.message(for: error)
+        }
+    }
+
     func trustPendingCertificate() async {
         guard let pending = pendingCertificate else { return }
         do {

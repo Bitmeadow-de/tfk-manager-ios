@@ -265,17 +265,6 @@
         }
       }
     },
-    "Passwort auf diesem Gerät speichern": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save password on this device"
-          }
-        }
-      }
-    },
     "Passwort für die Firewall eingeben.": {
       "extractionState": "manual",
       "localizations": {
@@ -3220,6 +3209,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "No devices match the search or filter."
+          }
+        }
+      }
+    },
+    "Passwort speichern": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save password"
+          }
+        }
+      }
+    },
+    "Passwort gespeichert": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Password saved"
+          }
+        }
+      }
+    },
+    "Gespeichertes Passwort löschen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete saved password"
           }
         }
       }
