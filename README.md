@@ -34,7 +34,15 @@ open TFKManager.xcodeproj
 The generated `.xcodeproj` is ignored by git; `project.yml` is the source of
 truth. Re-run `xcodegen generate` after changing targets or build settings.
 
-Run the shared unit tests:
+Run the shared unit tests in Xcode (the `TFKManager` scheme's test action
+includes the package test target):
+
+```sh
+xcodebuild test -project TFKManager.xcodeproj -scheme TFKManager \
+  -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO
+```
+
+The same tests can also be run from the package directly:
 
 ```sh
 cd Packages/TFKManagerCore && swift test

@@ -47,6 +47,10 @@ schemes:
     build:
       targets:
         TFKManager: all
+    test:
+      config: Debug
+      targets:
+        - package: TFKManagerCore/TFKManagerCoreTests
     run:
       config: Debug
     archive:
