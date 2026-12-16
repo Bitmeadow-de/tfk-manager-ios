@@ -10,11 +10,19 @@ struct InventoryView: View {
     @State private var filter: InventoryStatus?
     @State private var importRole: InventoryStore.Role?
     @State private var showsIgnored = false
+    @State private var showsBulk = false
     @State private var selected: InventoryComparisonRow?
 
     var body: some View {
         List {
             sourceSection
+            if let message = model.writeMessage {
+                Section {
+                    Label(message, systemImage: "checkmark.circle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.green)
+                }
+            }
             if let message = model.inventoryError {
                 Section {
                     Label(message, systemImage: "exclamationmark.triangle.fill")
@@ -49,10 +57,24 @@ struct InventoryView: View {
         .sheet(isPresented: $showsIgnored) {
             ignoredSheet
         }
+        .sheet(isPresented: $showsBulk) {
+            BulkReviewView(network: network)
+        }
+        .onAppear {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-demoBulk") {
+                showsBulk = true
+            }
+            #endif
+        }
     }
 
     private var rows: [InventoryComparisonRow] {
         model.inventoryRows(for: network)
+    }
+
+    private var actionableCount: Int {
+        rows.count { [.added, .conflict, .missing].contains($0.status) }
     }
 
     private var visibleRows: [InventoryComparisonRow] {
@@ -156,6 +178,14 @@ struct InventoryView: View {
                         .foregroundStyle(.orange)
                     }
                 }
+                if actionableCount > 0 {
+                    Button {
+                        showsBulk = true
+                    } label: {
+                        Label("Änderungen prüfen…", systemImage: "checklist")
+                            .font(.footnote.weight(.medium))
+                    }
+                }
             }
         }
     }
@@ -229,6 +259,11 @@ struct InventoryView: View {
                 if model.inventorySource(for: network, role: .existing) != nil {
                     Button("Bestand entfernen", systemImage: "trash", role: .destructive) {
                         model.clearInventory(network: network, role: .existing)
+                    }
+                }
+                if actionableCount > 0 {
+                    Button("Änderungen prüfen…", systemImage: "checklist") {
+                        showsBulk = true
                     }
                 }
                 Divider()

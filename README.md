@@ -10,7 +10,8 @@ credentials, the lease overview with utilisation, misuse warnings, peak history
 and CSV export, the inventory comparison (CSV import, live snapshot, status
 filters), single dynamic → static conversion with conflict review, and a System
 tab with service control, a core-log reader and the live firewall log stream
-are in place. Bulk operations and the delegated-server audience follow.
+are in place, including reviewed bulk reservation changes (add/update/delete with
+precheck, dry run and stop-on-uncertain). The delegated-server audience follows.
 
 ## Requirements
 

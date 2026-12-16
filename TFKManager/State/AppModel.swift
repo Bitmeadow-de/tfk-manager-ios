@@ -341,6 +341,90 @@ final class AppModel {
         }
     }
 
+    /// Existing reservations as leases, for the batch precheck.
+    func existingLeaseRows(for network: LeaseNetwork) -> [Lease] {
+        (existingInventory(for: network)?.rows ?? []).map {
+            Lease(
+                network: network.rawValue,
+                ip: $0.ip,
+                mac: $0.mac.uppercased(),
+                hostname: $0.name,
+                kind: .staticReservation
+            )
+        }
+    }
+
+    /// Runs a reviewed batch sequentially: stops before the next item when cancelled, on a
+    /// rejected write it continues, and on an uncertain write it stops and refreshes the leases.
+    func applyBatch(
+        _ batch: ReservationBatch,
+        baseline: [Lease],
+        shouldCancel: () -> Bool = { false }
+    ) async -> [String] {
+        guard let api = connection?.api else {
+            return [String(localized: "Im Demo-Modus wird nichts auf die Firewall geschrieben.")]
+        }
+        guard !isWriting else { return [] }
+        isWriting = true
+        writeError = nil
+        writeMessage = nil
+        defer { isWriting = false }
+        do {
+            try batch.validate(against: baseline)
+        } catch let error as ReservationBatchError {
+            return [String(localized: "Vorprüfung gestoppt: ") + Self.batchMessage(for: error)]
+        } catch {
+            return [Self.message(for: error)]
+        }
+        let changes = batch.changes()
+        var lines: [String] = []
+        for (index, change) in changes.enumerated() {
+            if shouldCancel() {
+                lines.append(String(localized: "Abgebrochen vor Element") + " \(index + 1) \(String(localized: "von")) \(changes.count).")
+                break
+            }
+            do {
+                try await api.applyReservation(change)
+                lines.append("OK · " + Self.describe(change))
+            } catch ApplianceWriteError.rejected(let detail) {
+                lines.append(String(localized: "Abgelehnt") + " · \(Self.describe(change)): \(detail)")
+            } catch {
+                let remaining = changes.count - index - 1
+                lines.append(
+                    String(localized: "Unbestätigt") + " · \(Self.describe(change)): "
+                        + Self.message(for: error) + " "
+                        + String(localized: "Verbleibende Aktionen übersprungen.") + " (\(remaining))"
+                )
+                break
+            }
+        }
+        await refreshLeases()
+        writeMessage = String(localized: "Stapel abgeschlossen.")
+        return lines
+    }
+
+    static func describe(_ change: ReservationChange) -> String {
+        let verb: String
+        switch change.path {
+        case "add_static_lease": verb = String(localized: "Hinzufügen")
+        case "update_static_lease": verb = String(localized: "Aktualisieren")
+        case "del_static_lease": verb = String(localized: "Entfernen")
+        default: verb = change.path
+        }
+        return "\(verb) \(change.lease.hostname) · \(change.lease.ip) · \(change.lease.mac)"
+    }
+
+    private static func batchMessage(for error: ReservationBatchError) -> String {
+        switch error {
+        case .staleReservation(let name, let ip):
+            return String(localized: "Reservierung geändert: ") + "\(name) · \(ip). " + String(localized: "Leases aktualisieren und erneut prüfen.")
+        case .duplicateMAC(let mac):
+            return String(localized: "Mehrere Reservierungen nutzen") + " \(mac)."
+        case .conflict(let name, let key):
+            return "\(name) " + String(localized: "kollidiert mit") + " \(key)."
+        }
+    }
+
     func inventoryRows(for network: LeaseNetwork) -> [InventoryComparisonRow] {
         let incoming = inventorySource(for: network, role: .incoming)
         let existing = existingInventory(for: network)
@@ -460,6 +544,9 @@ final class AppModel {
             case .uncertain(let detail):
                 return String(localized: "Unklar, ob die Änderung gespeichert wurde. Leases aktualisieren.") + " (\(detail))"
             }
+        }
+        if let error = error as? ReservationBatchError {
+            return Self.batchMessage(for: error)
         }
         if let error = error as? InventoryCSVError {
             switch error {
