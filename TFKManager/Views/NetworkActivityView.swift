@@ -15,14 +15,7 @@ struct NetworkActivityView: View {
         )
     }
 
-    private var isDemo: Bool {
-        #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("-demoActivity")
-            || ProcessInfo.processInfo.arguments.contains("-demoFirewall")
-        #else
-        false
-        #endif
-    }
+    private var isDemo: Bool { model.isDemo }
 
     var body: some View {
         let report = report
@@ -59,23 +52,25 @@ struct NetworkActivityView: View {
                 Text(statusText)
                     .font(.subheadline)
                 Spacer()
-                if firewall.isRunning {
-                    Button {
-                        firewall.stop()
-                    } label: {
-                        Label("Stream stoppen", systemImage: "stop.fill")
-                    }
-                    .buttonStyle(.bordered)
-                } else {
-                    Button {
-                        if let api = model.connection?.api {
-                            firewall.start(api: api)
+                if !isDemo {
+                    if firewall.isRunning {
+                        Button {
+                            firewall.stop()
+                        } label: {
+                            Label("Stream stoppen", systemImage: "stop.fill")
                         }
-                    } label: {
-                        Label("Live-Stream starten", systemImage: "play.fill")
+                        .buttonStyle(.bordered)
+                    } else {
+                        Button {
+                            if let api = model.connection?.api {
+                                firewall.start(api: api)
+                            }
+                        } label: {
+                            Label("Live-Stream starten", systemImage: "play.fill")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(model.connection == nil)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(model.connection == nil)
                 }
             }
             .font(.footnote)
@@ -85,7 +80,11 @@ struct NetworkActivityView: View {
                     .foregroundStyle(.secondary)
             }
         } footer: {
-            Text(verbatim: "\(String(localized: "Ausgewertete Ereignisse")): \(report.observedEvents) · \(String(localized: "Neueste zuerst im Firewall-Log"))")
+            if isDemo {
+                Text("Im Demo-Modus werden lokale Beispieldaten ausgewertet, ohne Verbindung zur Firewall.")
+            } else {
+                Text(verbatim: "\(String(localized: "Ausgewertete Ereignisse")): \(report.observedEvents) · \(String(localized: "Neueste zuerst im Firewall-Log"))")
+            }
         }
     }
 
@@ -225,23 +224,25 @@ struct NetworkActivityView: View {
     // MARK: - Text
 
     private var statusText: String {
+        if isDemo { return String(localized: "Demo-Daten") }
         switch firewall.status {
-        case .idle: String(localized: "Noch nicht gestartet.")
-        case .connecting: String(localized: "Verbindung wird hergestellt…")
-        case .streaming: String(localized: "Live")
-        case .retrying(let seconds, _): String(localized: "Neuer Versuch in") + " \(seconds) s"
-        case .stale: String(localized: "Keine neuen Ereignisse, Verbindung wird erneuert…")
-        case .stopped: String(localized: "Gestoppt")
-        case .failed(let reason): reason
+        case .idle: return String(localized: "Noch nicht gestartet.")
+        case .connecting: return String(localized: "Verbindung wird hergestellt…")
+        case .streaming: return String(localized: "Live")
+        case .retrying(let seconds, _): return String(localized: "Neuer Versuch in") + " \(seconds) s"
+        case .stale: return String(localized: "Keine neuen Ereignisse, Verbindung wird erneuert…")
+        case .stopped: return String(localized: "Gestoppt")
+        case .failed(let reason): return reason
         }
     }
 
     private var statusColor: Color {
+        if isDemo { return .green }
         switch firewall.status {
-        case .streaming: .green
-        case .connecting, .retrying, .stale: .orange
-        case .failed: .red
-        default: .secondary
+        case .streaming: return .green
+        case .connecting, .retrying, .stale: return .orange
+        case .failed: return .red
+        default: return .secondary
         }
     }
 

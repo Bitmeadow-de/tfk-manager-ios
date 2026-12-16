@@ -270,8 +270,13 @@ struct LeasesView: View {
                         Label("Auslastung exportieren…", systemImage: "square.and.arrow.up")
                     }
                 }
-                Button("Abmelden", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                Button(role: .destructive) {
                     model.signOut()
+                } label: {
+                    Label(
+                        model.isDemo ? String(localized: "Demo beenden") : String(localized: "Abmelden"),
+                        systemImage: "rectangle.portrait.and.arrow.right"
+                    )
                 }
             } label: {
                 Image(systemName: "person.crop.circle")

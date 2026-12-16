@@ -14,7 +14,14 @@ struct UpdatesView: View {
 
     var body: some View {
         List {
-            if model.connection == nil {
+            if model.isDemo {
+                Section {
+                    Label("Demo-Modus – lokale Beispieldaten, keine Verbindung zur Firewall.", systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if model.connection == nil && !model.isDemo {
                 Section {
                     Text("Aktualisierungen erfordern eine direkte Verbindung zur Firewall.")
                         .font(.footnote)
@@ -74,12 +81,14 @@ struct UpdatesView: View {
             }
         }
         .task {
-            if model.connection != nil && !loaded {
+            if model.isDemo {
+                loadDemo()
+            } else if model.connection != nil && !loaded {
                 await load()
             }
         }
         .refreshable {
-            if model.connection != nil {
+            if model.connection != nil && !model.isDemo {
                 await load()
             }
         }
@@ -202,6 +211,26 @@ struct UpdatesView: View {
         case .installed: .green
         case .removed: .red
         }
+    }
+
+    private func loadDemo() {
+        product = [
+            ProductFact(kind: .version, value: "OPNsense 24.7.12 (Demo)"),
+            ProductFact(kind: .version, value: "FreeBSD 14.1-RELEASE (Demo)"),
+            ProductFact(kind: .uptime, value: "12 Tage, 3 Stunden"),
+            ProductFact(kind: .lastConfigChange, value: "16.12.2026, 11:42")
+        ]
+        changes = [
+            PackageChange(time: "2026-12-16T08:15:00+01:00", package: "os-tfk-dhcp", kind: .upgraded, from: "1.0.2", to: "1.0.4"),
+            PackageChange(time: "2026-12-15T19:03:00+01:00", package: "php82", kind: .upgraded, from: "8.2.27", to: "8.2.35_1"),
+            PackageChange(time: "2026-12-14T10:20:00+01:00", package: "os-foo-1.2", kind: .removed, from: "", to: "")
+        ]
+        configChanges = [
+            ConfigChange(time: "2026-12-16T11:42:00+01:00", user: "admin@10.20.0.1", detail: "/api/firewall/filter/add_rule made changes"),
+            ConfigChange(time: "2026-12-15T09:10:00+01:00", user: "admin@10.20.0.1", detail: "Registered plugin \"os-tfk-base\".")
+        ]
+        errors = []
+        loaded = true
     }
 
     private func load() async {

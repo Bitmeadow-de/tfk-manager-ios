@@ -7,13 +7,7 @@ struct FirewallLogView: View {
 
     private var log: FirewallLogModel { model.firewall }
 
-    private var isDemo: Bool {
-        #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("-demoFirewall")
-        #else
-        false
-        #endif
-    }
+    private var isDemo: Bool { model.isDemo }
 
     private var visibleEvents: [FirewallEvent] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -67,23 +61,25 @@ struct FirewallLogView: View {
             }
 
             HStack {
-                if log.isRunning {
-                    Button {
-                        log.stop()
-                    } label: {
-                        Label("Stream stoppen", systemImage: "stop.fill")
-                    }
-                    .buttonStyle(.bordered)
-                } else {
-                    Button {
-                        if let api = model.connection?.api {
-                            log.start(api: api)
+                if !isDemo {
+                    if log.isRunning {
+                        Button {
+                            log.stop()
+                        } label: {
+                            Label("Stream stoppen", systemImage: "stop.fill")
                         }
-                    } label: {
-                        Label("Live-Stream starten", systemImage: "play.fill")
+                        .buttonStyle(.bordered)
+                    } else {
+                        Button {
+                            if let api = model.connection?.api {
+                                log.start(api: api)
+                            }
+                        } label: {
+                            Label("Live-Stream starten", systemImage: "play.fill")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(model.connection == nil)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(model.connection == nil)
                 }
                 Spacer()
                 if !log.events.isEmpty {
@@ -101,7 +97,9 @@ struct FirewallLogView: View {
             }
             .font(.footnote)
         } footer: {
-            if model.connection == nil {
+            if isDemo {
+                Text("Im Demo-Modus werden lokale Beispieldaten angezeigt, ohne Verbindung zur Firewall.")
+            } else if model.connection == nil {
                 Text("Für das Live-Log ist eine direkte Verbindung zur Firewall nötig.")
             } else {
                 Text(verbatim: "\(log.events.count) / \(FirewallLogModel.limit) · \(String(localized: "insgesamt")) \(log.total)")
@@ -195,23 +193,25 @@ struct FirewallLogView: View {
     // MARK: - Labels
 
     private var statusText: String {
+        if isDemo { return String(localized: "Demo-Daten") }
         switch log.status {
-        case .idle: String(localized: "Noch nicht gestartet.")
-        case .connecting: String(localized: "Verbindung wird hergestellt…")
-        case .streaming: String(localized: "Live")
-        case .retrying(let seconds, _): String(localized: "Neuer Versuch in") + " \(seconds) s"
-        case .stale: String(localized: "Keine neuen Ereignisse, Verbindung wird erneuert…")
-        case .stopped: String(localized: "Gestoppt")
-        case .failed(let reason): reason
+        case .idle: return String(localized: "Noch nicht gestartet.")
+        case .connecting: return String(localized: "Verbindung wird hergestellt…")
+        case .streaming: return String(localized: "Live")
+        case .retrying(let seconds, _): return String(localized: "Neuer Versuch in") + " \(seconds) s"
+        case .stale: return String(localized: "Keine neuen Ereignisse, Verbindung wird erneuert…")
+        case .stopped: return String(localized: "Gestoppt")
+        case .failed(let reason): return reason
         }
     }
 
     private var statusColor: Color {
+        if isDemo { return .green }
         switch log.status {
-        case .streaming: .green
-        case .connecting, .retrying, .stale: .orange
-        case .failed: .red
-        default: .secondary
+        case .streaming: return .green
+        case .connecting, .retrying, .stale: return .orange
+        case .failed: return .red
+        default: return .secondary
         }
     }
 

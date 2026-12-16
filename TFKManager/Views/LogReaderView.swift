@@ -211,15 +211,13 @@ struct LogReaderView: View {
     // MARK: - Loading
 
     private func load(page target: Int) async {
-        #if DEBUG
-        if model.connection == nil && ProcessInfo.processInfo.arguments.contains("-demoLog") {
+        if model.isDemo {
             rows = Self.demoEntries
             total = UInt64(Self.demoEntries.count)
             statusMessage = nil
             writeExport()
             return
         }
-        #endif
         guard let api = model.connection?.api else {
             statusMessage = String(localized: "Zum Lesen der Protokolle ist eine direkte Verbindung zur Firewall nötig.")
             return
@@ -263,14 +261,12 @@ struct LogReaderView: View {
         return value
     }
 
-    #if DEBUG
     private static let demoEntries: [LogEntry] = [
         LogEntry(timestamp: "2026-12-16T12:02:11+01:00", severity: "Notice", process: "dhcpd", line: "DHCPACK on 10.20.0.112 to aa:bb:cc:00:11:23 (schueler-ipad-04) via lan"),
         LogEntry(timestamp: "2026-12-16T12:01:58+01:00", severity: "Error", process: "dhcpd", line: "DHCPDISCOVER from aa:bb:cc:00:11:99 via lan: no free leases"),
         LogEntry(timestamp: "2026-12-16T11:58:40+01:00", severity: "Warning", process: "dhcpd", line: "ICMP Echo reply while lease 10.20.0.105 is valid."),
         LogEntry(timestamp: "2026-12-16T11:55:02+01:00", severity: "Informational", process: "dhcpd", line: "DHCPREQUEST for 10.20.0.121 from aa:bb:cc:00:11:24 via lan")
     ]
-    #endif
 
     private func color(for severity: String) -> Color {
         switch severity.lowercased() {

@@ -1,6 +1,6 @@
 # App Store submission – TFK Manager (`de.bitmeadow.tfkmanager`)
 
-Version **1.0.0** (build **6**), minimum iOS 17.0, iPhone + iPad, German primary
+Version **1.0.0** (build **7**), minimum iOS 17.0, iPhone + iPad, German primary
 language with English localization.
 
 ## Already prepared in the repo
@@ -12,7 +12,7 @@ language with English localization.
 | Usage descriptions | `NSFaceIDUsageDescription`, `NSLocalNetworkUsageDescription` in `Info.plist` plus German/English translations in `TFKManager/Resources/InfoPlist.xcstrings` |
 | Localizations | `Localizable.xcstrings` German source + English translations (delivered as `de.lproj` and `en.lproj`) |
 | Export compliance | `ITSAppUsesNonExemptEncryption = false` in `Info.plist` |
-| Version | `MARKETING_VERSION = 1.0.0`, `CURRENT_PROJECT_VERSION = 6` in `project.yml` |
+| Version | `MARKETING_VERSION = 1.0.0`, `CURRENT_PROJECT_VERSION = 7` in `project.yml` |
 | Orientations / devices | iPhone portrait + landscape, iPad all orientations, `TARGETED_DEVICE_FAMILY = 1,2` |
 | Tests | `TFKManager` scheme runs the package tests; final run via Xcode: 44 tests in 10 suites passed |
 
@@ -75,7 +75,17 @@ archive/export again.
    - Tracking: **No**
    - This matches `PrivacyInfo.xcprivacy`.
 
-6. **Submit**
+6. **App Review without an appliance login**
+
+   The app ships with a release-build **Demo Mode**: on the login screen tap
+   **„Demo-Modus starten“** / **“Start demo mode”**. It opens every workspace
+   category with local sample data, makes no network requests and blocks all
+   writes. In App Store Connect → App Review Information set **Sign-in required
+   = No** and paste the text from `AppStore/metadata/review-notes.md` into the
+   Notes field. Demo Mode can be exited via Einstellungen → „Demo beenden“ or the
+   account menu on the Leases screen.
+
+7. **Submit**
    - Attach the processed build to version 1.0.0, fill "What's New"
      (`Erste Veröffentlichung.` / `Initial release.`), answer the export
      compliance question (already declared non-exempt encryption = false),

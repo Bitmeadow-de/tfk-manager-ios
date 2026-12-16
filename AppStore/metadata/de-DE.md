@@ -5,7 +5,7 @@
 - **Kategorie:** Dienstprogramme (Utilities)
 - **Altersfreigabe:** 4+
 - **Bundle-ID:** de.bitmeadow.tfkmanager
-- **Version:** 1.0.0 (Build 6)
+- **Version:** 1.0.0 (Build 7)
 
 ## Beschreibung
 

@@ -192,6 +192,7 @@ final class AppModel {
 
     func signOut() {
         connection = nil
+        isDemo = false
         attemptPassword = nil
         password = ""
         errorMessage = nil
@@ -209,6 +210,8 @@ final class AppModel {
         autoRefreshTask = nil
         leaseFailures = 0
         reviewDepth = 0
+        inventory = [:]
+        reloadInventory()
     }
 
     /// Suspends automatic lease refreshes while a review or write sheet is open.
@@ -354,7 +357,12 @@ final class AppModel {
     }
 
     func performServiceAction(_ action: ServiceAction, on service: ApplianceService) async {
-        guard let api = connection?.api, !isActingOnService else { return }
+        guard let api = connection?.api, !isActingOnService else {
+            if !isActingOnService {
+                serviceMessage = String(localized: "Im Demo-Modus wird nichts auf die Firewall geschrieben.")
+            }
+            return
+        }
         guard action.isAvailable(service) else {
             serviceMessage = String(localized: "Diese Aktion ist für den Dienst nicht verfügbar.")
             return
@@ -527,7 +535,7 @@ final class AppModel {
     }
 
     func recordRun(_ lines: [String]) {
-        guard !lines.isEmpty else { return }
+        guard !lines.isEmpty, !isDemo else { return }
         RunLogStore.append(lines)
         runHistory = RunLogStore.load()
     }
@@ -682,9 +690,33 @@ final class AppModel {
     }
 }
 
-#if DEBUG
 extension AppModel {
-    /// Sample data for screenshots and previews, never used against a real appliance.
+    /// Opens the app with local sample data for App Review and screenshots. No network requests
+    /// are made and no writes reach an appliance.
+    func enterDemoMode() {
+        autoRefreshTask?.cancel()
+        autoRefreshTask = nil
+        firewall.stop()
+        firewall.clear()
+        connection = nil
+        attemptPassword = nil
+        password = ""
+        errorMessage = nil
+        writeMessage = nil
+        writeError = nil
+        serviceMessage = nil
+        inventoryError = nil
+        isDemo = true
+        ranges = [:]
+        peaks = [:]
+        loggedUsage = [:]
+        services = nil
+        inventory = [:]
+        leases = nil
+        loadDemoLeases()
+    }
+
+    /// Sample data for the demo mode, screenshots and previews, never used against a real appliance.
     func loadDemoLeases() {
         ranges = [
             .green: AddressRange(start: "10.20.0.100", end: "10.20.0.199")!,
@@ -731,4 +763,3 @@ extension AppModel {
         ]
     }
 }
-#endif

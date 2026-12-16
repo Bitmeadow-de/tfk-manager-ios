@@ -15,7 +15,16 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            if let connection = model.connection {
+            if model.isDemo {
+                Section("Demo-Modus") {
+                    Text("Lokale Beispieldaten – keine Verbindung zur Firewall.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button("Demo beenden", role: .destructive) {
+                        model.signOut()
+                    }
+                }
+            } else if let connection = model.connection {
                 Section("Verbindung") {
                     LabeledContent("Firewall", value: connection.origin.absoluteString)
                     LabeledContent("Benutzername", value: connection.username)

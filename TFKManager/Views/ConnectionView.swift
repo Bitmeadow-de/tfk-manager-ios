@@ -81,6 +81,18 @@ struct ConnectionView: View {
                     .foregroundStyle(.red)
                 }
             }
+
+            Section {
+                Button {
+                    model.enterDemoMode()
+                } label: {
+                    Label("Demo-Modus starten", systemImage: "play.circle")
+                }
+            } header: {
+                Text("Ohne Firewall testen")
+            } footer: {
+                Text("Öffnet die App mit lokalen Beispieldaten. Es wird keine Verbindung zu einer Firewall hergestellt und nichts geschrieben.")
+            }
         }
         .navigationTitle("Anmelden")
         .scrollDismissesKeyboard(.interactively)

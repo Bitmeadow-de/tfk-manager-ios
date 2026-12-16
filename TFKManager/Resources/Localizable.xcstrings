@@ -3498,6 +3498,105 @@
           }
         }
       }
+    },
+    "Demo-Modus starten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start demo mode"
+          }
+        }
+      }
+    },
+    "Ohne Firewall testen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try without an appliance"
+          }
+        }
+      }
+    },
+    "Öffnet die App mit lokalen Beispieldaten. Es wird keine Verbindung zu einer Firewall hergestellt und nichts geschrieben.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the app with local sample data. No connection is made to an appliance and nothing is written."
+          }
+        }
+      }
+    },
+    "Im Demo-Modus werden lokale Beispieldaten angezeigt, ohne Verbindung zur Firewall.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo mode shows local sample data without connecting to an appliance."
+          }
+        }
+      }
+    },
+    "Im Demo-Modus werden lokale Beispieldaten ausgewertet, ohne Verbindung zur Firewall.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo mode evaluates local sample data without connecting to an appliance."
+          }
+        }
+      }
+    },
+    "Demo-Daten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo data"
+          }
+        }
+      }
+    },
+    "Lokale Beispieldaten – keine Verbindung zur Firewall.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local sample data – no connection to an appliance."
+          }
+        }
+      }
+    },
+    "Demo beenden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exit demo mode"
+          }
+        }
+      }
+    },
+    "Demo-Modus – lokale Beispieldaten, keine Verbindung zur Firewall.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo mode – local sample data, no connection to an appliance."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
