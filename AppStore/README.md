@@ -62,25 +62,13 @@ archive/export again.
      GitHub Issues on this repository; edit `docs/` if you want a different
      contact address or wording.
 
-4. **Capture final screenshots**
-   - App Store Connect requires at least one set for **iPhone 6.9"**
-     (1320×2868 portrait) and one for **iPad 13"** (2064×2752 portrait).
-   - Draft iPhone captures (1206×2622, German, demo fixtures) are in
-     `AppStore/screenshots/drafts-iphone-6.3/`; they show real app screens but
-     are not yet the required dimensions/devices.
-   - Capture final sets in Xcode with **iPhone 18 Pro Max** and
-     **iPad Pro 13-inch** simulators. The app has debug launch arguments for
-     deterministic demo data:
-     - `-demoLeases` → leases overview
-     - `-demoLeases -demoInventory` → inventory comparison
-     - `-demoLeases -demoInventory -demoBulk` → bulk review sheet
-     - `-demoLeases -demoSystem` → system tab
-     - `-demoLeases -demoSystem -demoFirewall` → live firewall log
-     - `-demoLeases -demoSystem -demoActivity` → network activity
-     - `-demoLeases -demoSystem -demoLog` → core log reader
-   - In Simulator: `Device → Trigger Screenshot` (or
-     `xcrun simctl io <UDID> screenshot file.png`), status bar can be set to
-     9:41 via Simulator features.
+4. **Screenshots (captured and uploaded)**
+   - Final sets are in `AppStore/screenshots/iphone-6.9/` (1320×2868) and
+     `AppStore/screenshots/ipad-13/` (2064×2752), captured in German with the
+     debug demo launch arguments.
+   - Uploaded to App Store Connect for both `de-DE` and `en-US` (the `en-US`
+     slot currently uses the same German captures; replace them with English
+     captures later if desired).
 
 5. **App Privacy answers** (App Store Connect → App Privacy)
    - Data collection: **Data Not Collected**
