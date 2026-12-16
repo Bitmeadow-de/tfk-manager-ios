@@ -56,7 +56,8 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
     let origin: URL
     let username: String
 
-    private static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+    /// Same browser User-Agent the desktop client uses against the appliance.
+    private static let userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
     private let password: String
     private let delegate: TLSChallengeDelegate
@@ -90,7 +91,9 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
     ) async throws -> ApplianceAPI {
         let delegate = TLSChallengeDelegate(origin: origin, approvedFingerprint: approvedFingerprint)
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.httpCookieStorage = HTTPCookieStorage()
+        // Keep the ephemeral session's private cookie storage: assigning a fresh
+        // HTTPCookieStorage here prevents URLSession from sending the login page's
+        // cookies back, so the POST arrives without its CSRF cookie and sign-in is declined.
         configuration.httpShouldSetCookies = true
         configuration.httpCookieAcceptPolicy = .always
         configuration.timeoutIntervalForRequest = 30
@@ -425,10 +428,10 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
         var request = URLRequest(url: origin)
         request.httpMethod = "POST"
         request.setValue(origin.absoluteString, forHTTPHeaderField: "Origin")
-        request.setValue(origin.absoluteString, forHTTPHeaderField: "Referer")
+        request.setValue(origin.appendingPathComponent("/").absoluteString, forHTTPHeaderField: "Referer")
         request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
-        request.httpBody = Self.formEncoded(form)
+        request.httpBody = Data(FormURLEncoding.encode(form).utf8)
         let (responseData, _) = try await send(request)
         let responseHTML = String(data: responseData, encoding: .utf8) ?? ""
 
@@ -542,10 +545,12 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
     }
 
     private static func looksLikeLoginPage(_ html: String) -> Bool {
-        let lowercased = html.lowercased()
-        return lowercased.contains("name=\"usernamefld\"")
-            || lowercased.contains("name='usernamefld'")
-            || lowercased.contains("id=\"usernamefld\"")
+        let pattern = #"(?is)<input\b[^>]*\b(?:name|id)\s*=\s*["']usernamefld["']"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+            return html.lowercased().contains("name=\"usernamefld\"")
+        }
+        let range = NSRange(html.startIndex..<html.endIndex, in: html)
+        return regex.firstMatch(in: html, range: range) != nil
     }
 
     private static func hiddenFields(in html: String) -> [String: String] {
@@ -585,13 +590,6 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
             ?? hidden.values.first
     }
 
-    private static func formEncoded(_ fields: [String: String]) -> Data {
-        var components = URLComponents()
-        components.queryItems = fields.sorted(by: { $0.key < $1.key }).map {
-            URLQueryItem(name: $0.key, value: $0.value)
-        }
-        return Data((components.percentEncodedQuery ?? "").utf8)
-    }
 
     private static func decodeHTMLEntities(_ value: String) -> String {
         value.replacingOccurrences(of: "&quot;", with: "\"")
