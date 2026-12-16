@@ -29,6 +29,10 @@ final class AppModel {
     var isLoadingLeases = false
     var ranges: [LeaseNetwork: AddressRange] = [:]
     var peaks: [LeaseNetwork: UsagePeak] = [:]
+    var inventory: [LeaseNetwork: [InventoryStore.Role: InventoryStore.Source]] = [:]
+    var inventoryError: String?
+    /// Screenshot and preview fixture; never used against an appliance.
+    private(set) var isDemo = false
 
     /// Kept only between a certificate prompt and the retry, so trusting a certificate does not
     /// ask for the password a second time.
@@ -41,8 +45,10 @@ final class AppModel {
             username = profile.username
             remembersPassword = profile.remembersPassword
         }
+        reloadInventory()
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-demoLeases") {
+        isDemo = ProcessInfo.processInfo.arguments.contains("-demoLeases")
+        if isDemo {
             loadDemoLeases()
         }
         #endif
@@ -50,12 +56,7 @@ final class AppModel {
 
     /// Signed in, or showing the debug fixture for screenshots and previews.
     var showsLeases: Bool {
-        if connection != nil { return true }
-        #if DEBUG
-        return ProcessInfo.processInfo.arguments.contains("-demoLeases")
-        #else
-        return false
-        #endif
+        connection != nil || isDemo
     }
 
     var canSubmit: Bool {
@@ -188,6 +189,68 @@ final class AppModel {
         peaks[network]
     }
 
+    // MARK: - Inventory
+
+    func reloadInventory() {
+        var loaded: [LeaseNetwork: [InventoryStore.Role: InventoryStore.Source]] = [:]
+        for network in LeaseNetwork.allCases {
+            for role in InventoryStore.Role.allCases {
+                guard let source = InventoryStore.load(network: network, role: role) else { continue }
+                loaded[network, default: [:]][role] = source
+            }
+        }
+        inventory = loaded
+    }
+
+    func importInventory(
+        _ text: String,
+        name: String,
+        network: LeaseNetwork,
+        role: InventoryStore.Role
+    ) {
+        do {
+            let source = try InventoryStore.save(text, name: name, network: network, role: role)
+            inventory[network, default: [:]][role] = source
+            inventoryError = nil
+        } catch let error as InventoryCSVError {
+            inventoryError = Self.message(for: error)
+        } catch {
+            inventoryError = Self.message(for: error)
+        }
+    }
+
+    func clearInventory(network: LeaseNetwork, role: InventoryStore.Role) {
+        InventoryStore.remove(network: network, role: role)
+        inventory[network]?[role] = nil
+        inventoryError = nil
+    }
+
+    func inventorySource(for network: LeaseNetwork, role: InventoryStore.Role) -> InventoryStore.Source? {
+        inventory[network]?[role]
+    }
+
+    /// Reservations currently configured on the appliance, used when no CSV is imported.
+    func liveInventory(for network: LeaseNetwork) -> InventoryStore.Source? {
+        guard let leases, connection != nil || isDemo else { return nil }
+        let rows = leases.staticReservations
+            .filter { $0.network == network.rawValue }
+            .map { InventoryEntry(name: $0.hostname, ip: $0.ip, mac: $0.mac) }
+        let host = connection?.origin.host ?? "firewall.schule.de"
+        return InventoryStore.Source(name: "OPNsense · \(host)", rows: rows, ignored: [])
+    }
+
+    /// Imported CSV wins; otherwise the live snapshot stands in for the existing inventory.
+    func existingInventory(for network: LeaseNetwork) -> InventoryStore.Source? {
+        inventorySource(for: network, role: .existing) ?? liveInventory(for: network)
+    }
+
+    func inventoryRows(for network: LeaseNetwork) -> [InventoryComparisonRow] {
+        let incoming = inventorySource(for: network, role: .incoming)
+        let existing = existingInventory(for: network)
+        guard incoming != nil || existing != nil else { return [] }
+        return InventoryComparison.compare(incoming: incoming?.rows, existing: existing?.rows)
+    }
+
     /// The append-only CSV, once at least one sample has been recorded.
     var usageExportURL: URL? {
         guard let origin = connection?.origin,
@@ -282,6 +345,12 @@ final class AppModel {
                 return String(localized: "Die Firewall hat keine dynamischen Leases geliefert.")
             }
         }
+        if let error = error as? InventoryCSVError {
+            switch error {
+            case .missingColumn(let column):
+                return String(localized: "In der CSV-Datei fehlt eine Spalte.") + " (\(column))"
+            }
+        }
         if let error = error as? ConnectionOriginError {
             switch error {
             case .invalidAddress:
@@ -336,6 +405,20 @@ extension AppModel {
         peaks = [
             .green: UsagePeak(used: 74, at: Date().addingTimeInterval(-86_400 * 12)),
             .byod: UsagePeak(used: 41, at: Date().addingTimeInterval(-86_400 * 3))
+        ]
+        inventory[.green] = [
+            .incoming: InventoryStore.Source(
+                name: "inventar-gruenes-netz.csv",
+                rows: [
+                    InventoryEntry(name: "beamer-aula", ip: "10.20.0.10", mac: "00:1A:2B:3C:4D:01"),
+                    InventoryEntry(name: "drucker-sekretariat", ip: "10.20.0.11", mac: "AA:BB:CC:00:99:01"),
+                    InventoryEntry(name: "neuer-beamer", ip: "10.20.0.150", mac: "00:1A:2B:3C:4D:77"),
+                    InventoryEntry(name: "neuer-beamer", ip: "10.20.0.151", mac: "00:1A:2B:3C:4D:78")
+                ],
+                ignored: [
+                    InventoryIgnoredRow(line: 7, reason: "invalid MAC 00:1A:2B", raw: "altes-tablet;10.20.0.140;00:1A:2B")
+                ]
+            )
         ]
     }
 }

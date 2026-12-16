@@ -6,9 +6,9 @@ is the mobile port of [tfk-manager-rust](https://github.com/Borega/tfk-manager-r
 the desktop app remains the reference for behaviour and API usage.
 
 Status: connection flow with certificate trust on first use, Keychain-backed
-credentials, and the lease overview with utilisation, misuse warnings, peak
-history and CSV export are in place. Inventory comparison (core logic and tests
-done, screen next) and dynamic → static conversion follow.
+credentials, the lease overview with utilisation, misuse warnings, peak history
+and CSV export, and the inventory comparison (CSV import, live snapshot,
+status filters) are in place. Dynamic → static conversion follows.
 
 ## Requirements
 
@@ -46,7 +46,7 @@ xcodebuild -project TFKManager.xcodeproj -scheme TFKManager \
 | `Packages/TFKManagerCore` | Platform-independent logic: origin normalisation, lease parsing, address ranges and utilisation (Swift Testing tests) |
 | `TFKManager/Services` | `ApplianceAPI` (OPNsense session with re-login), `TLSChallengeDelegate` (trust on first use), `SecureStore`/`CredentialStore` (Keychain), `RangeStore` (address ranges) |
 | `TFKManager/State` | `AppModel`: connection, certificate approval, saved profile, leases, ranges |
-| `TFKManager/Views` | SwiftUI screens (connection, certificate trust, leases, address ranges) |
+| `TFKManager/Views` | SwiftUI screens (connection, certificate trust, leases, address ranges, inventory) |
 | `TFKManager/Resources` | Asset catalog and string catalog (German source language, English translations) |
 
 ## Roadmap
@@ -59,8 +59,8 @@ it is ported in phases:
 2. ~~Lease overview: static reservations and dynamic leases per network, capacity
    and misuse warnings, peak history, CSV export, pull to refresh.~~ Done
    (address ranges are configured in the app).
-3. Inventory comparison, dynamic → static conversion. Core comparison and CSV
-   import are done; the screen and the conversion step follow.
+3. Inventory comparison (~~CSV import and status comparison~~ done), dynamic →
+   static conversion.
 4. Firewall log, services and the system log reader.
 
 The HTTP layer is designed for direct appliance login first; the delegated
