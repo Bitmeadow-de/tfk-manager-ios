@@ -5,8 +5,8 @@ range utilisation and the misuse warnings the desktop app shows. This repository
 is the mobile port of [tfk-manager-rust](https://github.com/Borega/tfk-manager-rust);
 the desktop app remains the reference for behaviour and API usage.
 
-Status: early scaffold. The shared parsing package and the appliance/TLS services
-exist; the UI is not built yet.
+Status: connection flow with certificate trust on first use and
+Keychain-backed credentials is in place; the lease overview is next.
 
 ## Requirements
 
@@ -42,8 +42,9 @@ xcodebuild -project TFKManager.xcodeproj -scheme TFKManager \
 | Path | Contents |
 |------|----------|
 | `Packages/TFKManagerCore` | Platform-independent logic: origin normalisation, lease parsing (Swift Testing tests) |
-| `TFKManager/Services` | `ApplianceAPI` (OPNsense session), `TLSChallengeDelegate` (trust on first use), `SecureStore` (Keychain) |
-| `TFKManager/Views` | SwiftUI screens |
+| `TFKManager/Services` | `ApplianceAPI` (OPNsense session with re-login), `TLSChallengeDelegate` (trust on first use), `SecureStore`/`CredentialStore` (Keychain) |
+| `TFKManager/State` | `AppModel`: connection state, certificate approval, saved profile |
+| `TFKManager/Views` | SwiftUI screens (connection, certificate trust, connected placeholder) |
 | `TFKManager/Resources` | Asset catalog and string catalog (German source language, English translations) |
 
 ## Roadmap
@@ -51,10 +52,10 @@ xcodebuild -project TFKManager.xcodeproj -scheme TFKManager \
 The desktop parity plan lives in the desktop repository (`docs/PLAN.md`). On iOS
 it is ported in phases:
 
-1. Connection flow with certificate trust on first use, stored in the Keychain
-   and gated by Face ID / Touch ID / passcode.
+1. ~~Connection flow with certificate trust on first use, stored in the Keychain
+   and gated by Face ID / Touch ID / passcode.~~ Done.
 2. Lease overview: static reservations and dynamic leases per network, capacity
-   and misuse warnings, pull to refresh.
+   and misuse warnings, pull to refresh. In progress.
 3. Inventory comparison and dynamic → static conversion.
 4. Firewall log, services and the system log reader.
 
@@ -74,9 +75,9 @@ The HTTP layer is designed for direct appliance login first; the delegated
 
 ## Identifiers
 
-`de.bitmeadow.tfkmanager` is provisional. Set the final bundle identifier and
-Apple Developer team in Xcode (Signing & Capabilities) and in `project.yml` once
-known; keep the Keychain service in `SecureStore` in sync with it.
+`de.bitmeadow.tfkmanager` is the app's bundle identifier. Set the Apple Developer
+team in Xcode (Signing & Capabilities) once known; keep the Keychain service in
+`SecureStore` in sync with the bundle identifier.
 
 ## Licence
 

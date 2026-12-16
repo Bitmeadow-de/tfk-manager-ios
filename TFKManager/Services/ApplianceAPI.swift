@@ -8,11 +8,12 @@ struct ApplianceLeases: Sendable {
     var all: [Lease] { staticReservations + dynamicLeases }
 }
 
-enum ApplianceAPIError: LocalizedError {
+enum ApplianceAPIError: LocalizedError, Equatable {
     case invalidResponse
     case httpStatus(Int)
     case loginRejected
     case missingOrigin
+    case sessionExpired
     case certificateNeedsApproval(String)
 
     var errorDescription: String? {
@@ -20,37 +21,48 @@ enum ApplianceAPIError: LocalizedError {
         case .invalidResponse:
             "The appliance returned an unexpected response."
         case .httpStatus(let status):
-            "The appliance returned HTTP \(status). Check the account permissions and connection."
+            "The appliance returned HTTP \(status). Check the account permissions and the connection."
         case .loginRejected:
             "Sign-in was declined. Check the username and password."
         case .missingOrigin:
             "The appliance returned an invalid redirect."
+        case .sessionExpired:
+            "Session expired. Sign in again."
         case .certificateNeedsApproval(let fingerprint):
-            "Certificate fingerprint:\n\(fingerprint)"
+            "The appliance certificate is not trusted. SHA-256 fingerprint:\n\(fingerprint)"
         }
     }
 }
 
+/// Signed-in OPNsense session. Mirrors the desktop client: browser-like headers, a re-login once
+/// when the GUI session expires, and certificate trust delegated to `TLSChallengeDelegate`.
 final class ApplianceAPI: @unchecked Sendable {
     let origin: URL
-    private let session: URLSession
-    private let delegate: TLSChallengeDelegate
-    private let csrfToken: String?
+    let username: String
 
-    private init(origin: URL, session: URLSession, delegate: TLSChallengeDelegate, csrfToken: String?) {
+    private static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+
+    private let password: String
+    private let delegate: TLSChallengeDelegate
+    private let session: URLSession
+    private let stateLock = NSLock()
+    private var csrfToken: String?
+    private var generation = 0
+
+    private init(origin: URL, username: String, password: String, delegate: TLSChallengeDelegate, session: URLSession) {
         self.origin = origin
-        self.session = session
+        self.username = username
+        self.password = password
         self.delegate = delegate
-        self.csrfToken = csrfToken
+        self.session = session
     }
 
     static func signIn(
-        address: String,
+        origin: URL,
         username: String,
         password: String,
         approvedFingerprint: String?
     ) async throws -> ApplianceAPI {
-        let origin = try ConnectionOrigin.normalize(address)
         let delegate = TLSChallengeDelegate(origin: origin, approvedFingerprint: approvedFingerprint)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = HTTPCookieStorage()
@@ -59,88 +71,115 @@ final class ApplianceAPI: @unchecked Sendable {
         configuration.timeoutIntervalForRequest = 30
         configuration.timeoutIntervalForResource = 60
         let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
-        let client = ApplianceAPI(origin: origin, session: session, delegate: delegate, csrfToken: nil)
-
-        do {
-            let loginHTML = try await client.page(at: origin)
-            let dashboardURL = client.url("ui/core/dashboard")
-            let form = Self.hiddenFields(in: loginHTML).merging([
-                "usernamefld": username,
-                "passwordfld": password,
-                "login": "1"
-            ]) { _, new in new }
-            var request = URLRequest(url: origin)
-            request.httpMethod = "POST"
-            request.setValue(origin.absoluteString, forHTTPHeaderField: "Origin")
-            request.setValue(origin.absoluteString, forHTTPHeaderField: "Referer")
-            request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
-            request.httpBody = Self.formEncoded(form)
-            _ = try await client.page(for: request)
-
-            let dashboard = try await client.page(at: dashboardURL)
-            let lowercased = dashboard.lowercased()
-            guard !lowercased.contains("name=\"usernamefld\"")
-                    && !lowercased.contains("name='usernamefld'")
-                    && !lowercased.contains("id=\"usernamefld\"") else {
-                throw ApplianceAPIError.loginRejected
-            }
-            let csrf = Self.csrfToken(in: dashboard) ?? Self.csrfToken(in: loginHTML)
-            return ApplianceAPI(origin: origin, session: session, delegate: delegate, csrfToken: csrf)
-        } catch {
-            if let fingerprint = delegate.unapprovedFingerprint {
-                throw ApplianceAPIError.certificateNeedsApproval(fingerprint)
-            }
-            throw error
-        }
+        let client = ApplianceAPI(
+            origin: origin,
+            username: username,
+            password: password,
+            delegate: delegate,
+            session: session
+        )
+        try await client.authenticate()
+        return client
     }
 
     func loadLeases() async throws -> ApplianceLeases {
-        async let staticData = get("api/tfk/dhcp/static_leases")
-        async let dynamicData = get("api/tfk/dhcp/dynamic_leases")
-        let (staticBytes, dynamicBytes) = try await (staticData, dynamicData)
+        // Sequential on purpose: a session expiry triggers one re-login without two parallel ones.
+        let staticData = try await get("api/tfk/dhcp/static_leases")
+        let dynamicData = try await get("api/tfk/dhcp/dynamic_leases")
         return ApplianceLeases(
-            staticReservations: try LeaseParser.parseStatic(staticBytes),
-            dynamicLeases: try LeaseParser.parseDynamic(dynamicBytes)
+            staticReservations: try LeaseParser.parseStatic(staticData),
+            dynamicLeases: try LeaseParser.parseDynamic(dynamicData)
         )
     }
 
-    private func get(_ path: String) async throws -> Data {
-        var request = URLRequest(url: url(path))
-        request.httpMethod = "GET"
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+    /// Signs in with the remembered credentials. Callers retry a read once after this.
+    private func authenticate() async throws {
+        let login = try await page(at: origin)
+        var form = Self.hiddenFields(in: login)
+        form["usernamefld"] = username
+        form["passwordfld"] = password
+        form["login"] = "1"
+
+        var request = URLRequest(url: origin)
+        request.httpMethod = "POST"
         request.setValue(origin.absoluteString, forHTTPHeaderField: "Origin")
-        request.setValue(url("ui/core/dashboard").absoluteString, forHTTPHeaderField: "Referer")
-        if let csrfToken {
-            request.setValue(csrfToken, forHTTPHeaderField: "X-CSRFToken")
+        request.setValue(origin.absoluteString, forHTTPHeaderField: "Referer")
+        request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        request.httpBody = Self.formEncoded(form)
+        let (responseData, _) = try await send(request)
+        let responseHTML = String(data: responseData, encoding: .utf8) ?? ""
+
+        let dashboard = try await page(at: url("ui/core/dashboard"))
+        guard !Self.looksLikeLoginPage(dashboard) else {
+            throw ApplianceAPIError.loginRejected
         }
-        return try await data(for: request)
+        record(csrf: Self.csrfToken(in: dashboard)
+            ?? Self.csrfToken(in: responseHTML)
+            ?? Self.csrfToken(in: login))
+    }
+
+    private func get(_ path: String) async throws -> Data {
+        let seen = currentGeneration()
+        var (data, response) = try await send(apiRequest(path))
+        if Self.looksExpired(response) {
+            try await refresh(ifUnchangedSince: seen)
+            (data, response) = try await send(apiRequest(path))
+            if Self.looksExpired(response) {
+                throw ApplianceAPIError.sessionExpired
+            }
+        }
+        guard (200..<300).contains(response.statusCode) else {
+            throw ApplianceAPIError.httpStatus(response.statusCode)
+        }
+        return data
+    }
+
+    private func refresh(ifUnchangedSince generation: Int) async throws {
+        guard isCurrent(generation) else { return }
+        try await authenticate()
+    }
+
+    private func isCurrent(_ generation: Int) -> Bool {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return self.generation == generation
     }
 
     private func page(at url: URL) async throws -> String {
         var request = URLRequest(url: url)
-        request.httpMethod = "GET"
-        return try await page(for: request)
-    }
-
-    private func page(for request: URLRequest) async throws -> String {
-        let data = try await data(for: request)
+        request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
+        let (data, response) = try await send(request)
+        guard (200..<300).contains(response.statusCode) else {
+            throw ApplianceAPIError.httpStatus(response.statusCode)
+        }
         guard let html = String(data: data, encoding: .utf8) else {
             throw ApplianceAPIError.invalidResponse
         }
         return html
     }
 
-    private func data(for request: URLRequest) async throws -> Data {
+    private func apiRequest(_ path: String) -> URLRequest {
+        var request = URLRequest(url: url(path))
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+        request.setValue(origin.absoluteString, forHTTPHeaderField: "Origin")
+        request.setValue(url("ui/core/dashboard").absoluteString, forHTTPHeaderField: "Referer")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        if let csrf = currentCSRF() {
+            request.setValue(csrf, forHTTPHeaderField: "X-CSRFToken")
+        }
+        return request
+    }
+
+    private func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         do {
             let (data, response) = try await session.data(for: request)
-            guard let response = response as? HTTPURLResponse else {
+            guard let http = response as? HTTPURLResponse else {
                 throw ApplianceAPIError.invalidResponse
             }
-            guard (200..<300).contains(response.statusCode) else {
-                throw ApplianceAPIError.httpStatus(response.statusCode)
-            }
-            return data
+            return (data, http)
         } catch {
             if let fingerprint = delegate.unapprovedFingerprint {
                 throw ApplianceAPIError.certificateNeedsApproval(fingerprint)
@@ -149,8 +188,42 @@ final class ApplianceAPI: @unchecked Sendable {
         }
     }
 
+    private func currentCSRF() -> String? {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return csrfToken
+    }
+
+    private func currentGeneration() -> Int {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return generation
+    }
+
+    private func record(csrf: String?) {
+        stateLock.lock()
+        csrfToken = csrf
+        generation += 1
+        stateLock.unlock()
+    }
+
     private func url(_ path: String) -> URL {
         URL(string: path, relativeTo: origin.appendingPathComponent("/"))!.absoluteURL
+    }
+
+    /// Without redirects followed, an expired GUI session answers with a login redirect or page.
+    private static func looksExpired(_ response: HTTPURLResponse) -> Bool {
+        if (300..<400).contains(response.statusCode) { return true }
+        if response.statusCode == 401 || response.statusCode == 403 { return true }
+        let contentType = response.value(forHTTPHeaderField: "Content-Type") ?? ""
+        return contentType.contains("text/html")
+    }
+
+    private static func looksLikeLoginPage(_ html: String) -> Bool {
+        let lowercased = html.lowercased()
+        return lowercased.contains("name=\"usernamefld\"")
+            || lowercased.contains("name='usernamefld'")
+            || lowercased.contains("id=\"usernamefld\"")
     }
 
     private static func hiddenFields(in html: String) -> [String: String] {
@@ -176,6 +249,8 @@ final class ApplianceAPI: @unchecked Sendable {
         return fields
     }
 
+    /// The dashboard's X-CSRFToken, else a hidden input named like a CSRF field; like the desktop
+    /// client, the login form's randomly named hidden input is the last resort.
     private static func csrfToken(in html: String) -> String? {
         let scriptPattern = #"(?i)X-CSRFToken"\s*,\s*"([^"]+)""#
         if let regex = try? NSRegularExpression(pattern: scriptPattern),
@@ -183,8 +258,9 @@ final class ApplianceAPI: @unchecked Sendable {
            let range = Range(match.range(at: 1), in: html) {
             return String(html[range])
         }
-        return hiddenFields(in: html).first(where: { $0.key.lowercased().contains("csrf") })?.value
-            ?? hiddenFields(in: html).values.first
+        let hidden = hiddenFields(in: html)
+        return hidden.first(where: { $0.key.lowercased().contains("csrf") })?.value
+            ?? hidden.values.first
     }
 
     private static func formEncoded(_ fields: [String: String]) -> Data {

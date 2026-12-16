@@ -1,15 +1,17 @@
 import SwiftUI
 
 struct RootView: View {
+    @State private var model = AppModel()
+
     var body: some View {
         NavigationStack {
-            ContentUnavailableView {
-                Label("TFK Manager", systemImage: "network")
-            } description: {
-                Text("Verbindung und Leases folgen im nächsten Schritt.")
+            if model.connection == nil {
+                ConnectionView()
+            } else {
+                ConnectedView()
             }
-            .navigationTitle("TFK Manager")
         }
+        .environment(model)
     }
 }
 
