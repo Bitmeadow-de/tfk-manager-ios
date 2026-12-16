@@ -3,8 +3,9 @@ import TFKManagerCore
 
 struct FirewallLogView: View {
     @Environment(AppModel.self) private var model
-    @State private var log = FirewallLogModel()
     @State private var query = ""
+
+    private var log: FirewallLogModel { model.firewall }
 
     private var isDemo: Bool {
         #if DEBUG
@@ -35,7 +36,6 @@ struct FirewallLogView: View {
                 log.loadDemo()
             }
         }
-        .onDisappear { log.stopIfRunning() }
     }
 
     // MARK: - Sections

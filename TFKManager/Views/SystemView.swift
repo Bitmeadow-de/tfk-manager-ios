@@ -6,6 +6,7 @@ struct SystemView: View {
     @State private var pendingAction: PendingServiceAction?
     @State private var showsLogReader = false
     @State private var showsFirewallLog = false
+    @State private var showsActivity = false
 
     struct PendingServiceAction: Identifiable {
         let id = UUID()
@@ -60,6 +61,28 @@ struct SystemView: View {
                 Text("Kernprotokolle werden auf der Firewall gelesen. Das Firewall-Log zeigt Pass-, Block- und Redirect-Ereignisse live.")
             }
 
+            Section {
+                Button {
+                    showsActivity = true
+                } label: {
+                    HStack {
+                        Label("Netzwerkaktivität", systemImage: "waveform.path.ecg")
+                        Spacer()
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                .tint(.primary)
+                .navigationDestination(isPresented: $showsActivity) {
+                    NetworkActivityView()
+                }
+            } header: {
+                Text("Analyse")
+            } footer: {
+                Text("Verbindet Leases mit den Live-Ereignissen des Firewall-Logs: Aktivität je Segment, Risiko und unbekannte private Adressen.")
+            }
+
             servicesSection
         }
         .listStyle(.insetGrouped)
@@ -72,6 +95,8 @@ struct SystemView: View {
                 showsLogReader = true
             } else if ProcessInfo.processInfo.arguments.contains("-demoFirewall") {
                 showsFirewallLog = true
+            } else if ProcessInfo.processInfo.arguments.contains("-demoActivity") {
+                showsActivity = true
             }
             #endif
         }

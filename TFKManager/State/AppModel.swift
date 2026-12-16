@@ -31,6 +31,7 @@ final class AppModel {
     var peaks: [LeaseNetwork: UsagePeak] = [:]
     var inventory: [LeaseNetwork: [InventoryStore.Role: InventoryStore.Source]] = [:]
     var inventoryError: String?
+    let firewall = FirewallLogModel()
     var isWriting = false
     var writeMessage: String?
     var writeError: String?
@@ -165,6 +166,8 @@ final class AppModel {
         serviceMessage = nil
         writeMessage = nil
         writeError = nil
+        firewall.stop()
+        firewall.clear()
     }
 
     func refreshLeases() async {

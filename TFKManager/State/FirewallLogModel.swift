@@ -77,8 +77,8 @@ final class FirewallLogModel {
         stop()
         status = .streaming
         let samples: [(String, String, String, String, String, String, String, String, String)] = [
-            ("12:02:11", "pass", "in", "lan", "tcp", "10.20.0.12:51234", "1.1.1.1:443", "LAN net", "42"),
-            ("12:02:09", "block", "in", "lan", "udp", "10.20.0.31:5353", "224.0.0.251:5353", "LAN net", "7"),
+            ("12:02:11", "pass", "in", "lan", "tcp", "10.20.0.112:51234", "1.1.1.1:443", "LAN net", "42"),
+            ("12:02:09", "block", "in", "lan", "udp", "10.20.0.121:5353", "224.0.0.251:5353", "LAN net", "7"),
             ("12:02:05", "pass", "out", "opt4", "tcp", "10.30.0.141:49812", "142.250.185.78:443", "BYOD net", "118"),
             ("12:02:01", "rdr", "in", "lan", "tcp", "10.20.0.5:80", "10.20.0.1:8080", "Portweiterleitung", "2"),
             ("12:01:58", "block", "in", "opt4", "tcp", "10.30.0.99:22", "10.20.0.1:22", "Blockierliste", "1")

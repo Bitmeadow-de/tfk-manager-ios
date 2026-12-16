@@ -39,6 +39,14 @@ public struct FirewallEvent: Hashable, Sendable, Identifiable {
         self.sequence = sequence
     }
 
+    public var sourceAddress: String {
+        source.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? source
+    }
+
+    public var destinationAddress: String {
+        destination.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? destination
+    }
+
     public var searchText: String {
         [timestamp, action, direction, interface, protocolName, source, destination, label, count]
             .joined(separator: " ")
