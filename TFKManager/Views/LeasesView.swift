@@ -30,7 +30,6 @@ struct LeasesView: View {
     @State private var searchText = ""
     @State private var showsRanges = false
     @State private var conversionTarget: Lease?
-    @State private var showsSettings = false
     @State private var network: LeaseNetwork = .green
     @State private var kindFilter: LeaseKindFilter = .all
 
@@ -82,9 +81,6 @@ struct LeasesView: View {
         }
         .sheet(item: $conversionTarget) { lease in
             ConversionView(source: lease)
-        }
-        .sheet(isPresented: $showsSettings) {
-            SettingsView()
         }
     }
 
@@ -266,9 +262,6 @@ struct LeasesView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             Menu {
-                Button("Einstellungen", systemImage: "gearshape") {
-                    showsSettings = true
-                }
                 Button("Adressbereiche", systemImage: "slider.horizontal.3") {
                     showsRanges = true
                 }

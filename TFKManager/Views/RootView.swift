@@ -2,35 +2,26 @@ import SwiftUI
 
 struct RootView: View {
     @State private var model = AppModel()
-    @State private var selection = 0
+    @State private var tab: AppTab = .liveLeases
+    @State private var morePath: [AppCategory] = []
+    @State private var sidebarSelection: AppCategory? = .liveLeases
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
         Group {
             if model.showsLeases {
-                TabView(selection: $selection) {
-                    NavigationStack {
-                        LeasesView()
+                if horizontalSizeClass == .regular {
+                    NavigationSplitView {
+                        CategorySidebar(selection: $sidebarSelection)
+                    } detail: {
+                        NavigationStack {
+                            CategoryScreen(category: sidebarSelection ?? .liveLeases)
+                        }
+                        .id(sidebarSelection)
                     }
-                    .tabItem {
-                        Label("Leases", systemImage: "network")
-                    }
-                    .tag(0)
-
-                    NavigationStack {
-                        InventoryView()
-                    }
-                    .tabItem {
-                        Label("Inventar", systemImage: "list.bullet.rectangle")
-                    }
-                    .tag(1)
-
-                    NavigationStack {
-                        SystemView()
-                    }
-                    .tabItem {
-                        Label("System", systemImage: "server.rack")
-                    }
-                    .tag(2)
+                    .navigationSplitViewStyle(.balanced)
+                } else {
+                    CompactTabRoot(tab: $tab, morePath: $morePath)
                 }
             } else {
                 NavigationStack {
@@ -39,15 +30,45 @@ struct RootView: View {
             }
         }
         .environment(model)
-        .onAppear {
-            #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-demoInventory") {
-                selection = 1
-            } else if ProcessInfo.processInfo.arguments.contains("-demoSystem") {
-                selection = 2
-            }
-            #endif
+        .task { applyDebugCategory() }
+    }
+
+    private func applyDebugCategory() {
+        #if DEBUG
+        guard model.isDemo else { return }
+        let args = ProcessInfo.processInfo.arguments
+        var category: AppCategory?
+        if args.contains("-demoInventory") {
+            category = .inventorySync
+        } else if args.contains("-demoFirewall") {
+            category = .firewallLog
+        } else if args.contains("-demoActivity") {
+            category = .networkActivity
+        } else if args.contains("-demoLog") {
+            category = .systemLog
+        } else if args.contains("-demoSettings") {
+            category = .settings
+        } else if args.contains("-demoSystem") {
+            category = .services
+        } else if args.contains("-demoUpdates") {
+            category = .updates
         }
+        guard let category else { return }
+        sidebarSelection = category
+        switch category {
+        case .liveLeases:
+            tab = .liveLeases
+        case .inventorySync:
+            tab = .inventorySync
+        case .firewallLog:
+            tab = .firewallLog
+        case .services:
+            tab = .services
+        case .systemLog, .updates, .networkActivity, .runHistory, .settings:
+            tab = .more
+            morePath = [category]
+        }
+        #endif
     }
 }
 

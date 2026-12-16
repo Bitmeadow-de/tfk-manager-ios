@@ -320,6 +320,16 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
         return request
     }
 
+    /// Dashboard widget data: readable by ordinary GUI accounts, unlike core/firmware/status.
+    func loadSystemInformation() async throws -> Data {
+        try await get("api/diagnostics/system/systemInformation")
+    }
+
+    /// Uptime and last config change, also from the dashboard widget.
+    func loadSystemTime() async throws -> Data {
+        try await get("api/diagnostics/system/systemTime")
+    }
+
     /// Core services and their state.
     func loadServices() async throws -> [ApplianceService] {
         let data = try await get("api/core/service/search")

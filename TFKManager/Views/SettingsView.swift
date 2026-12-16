@@ -2,7 +2,6 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
 
     @State private var apiUser = ""
     @State private var apiKey = ""
@@ -15,50 +14,42 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if let connection = model.connection {
-                    Section("Verbindung") {
-                        LabeledContent("Firewall", value: connection.origin.absoluteString)
-                        LabeledContent("Benutzername", value: connection.username)
-                        Button("Abmelden", role: .destructive) {
-                            model.signOut()
-                            dismiss()
-                        }
-                    }
-                }
-
-                Section {
-                    Toggle("Leases automatisch aktualisieren", isOn: Binding(
-                        get: { model.autoRefreshLeases },
-                        set: { model.autoRefreshLeases = $0 }
-                    ))
-                } header: {
-                    Text("Aktualisierung")
-                } footer: {
-                    Text("Erfolgreiche Aktualisierungen laufen etwa alle zwei Minuten, bei Fehlern mit wachsendem Abstand bis zu drei Minuten. Während Änderungen geprüft oder geschrieben werden, pausiert die automatische Aktualisierung.")
-                }
-
-                if directAPI != nil, let origin = model.connection?.origin {
-                    apiAccountSection(origin: origin)
-                }
-
-                if let message {
-                    Section {
-                        Label(message, systemImage: "info.circle.fill")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+        Form {
+            if let connection = model.connection {
+                Section("Verbindung") {
+                    LabeledContent("Firewall", value: connection.origin.absoluteString)
+                    LabeledContent("Benutzername", value: connection.username)
+                    Button("Abmelden", role: .destructive) {
+                        model.signOut()
                     }
                 }
             }
-            .navigationTitle("Einstellungen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
+
+            Section {
+                Toggle("Leases automatisch aktualisieren", isOn: Binding(
+                    get: { model.autoRefreshLeases },
+                    set: { model.autoRefreshLeases = $0 }
+                ))
+            } header: {
+                Text("Aktualisierung")
+            } footer: {
+                Text("Erfolgreiche Aktualisierungen laufen etwa alle zwei Minuten, bei Fehlern mit wachsendem Abstand bis zu drei Minuten. Während Änderungen geprüft oder geschrieben werden, pausiert die automatische Aktualisierung.")
+            }
+
+            if directAPI != nil, let origin = model.connection?.origin {
+                apiAccountSection(origin: origin)
+            }
+
+            if let message {
+                Section {
+                    Label(message, systemImage: "info.circle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
         }
+        .navigationTitle("Einstellungen")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     // MARK: - OPNsense API account
@@ -194,6 +185,8 @@ struct SettingsView: View {
 }
 
 #Preview {
-    SettingsView()
-        .environment(AppModel())
+    NavigationStack {
+        SettingsView()
+    }
+    .environment(AppModel())
 }

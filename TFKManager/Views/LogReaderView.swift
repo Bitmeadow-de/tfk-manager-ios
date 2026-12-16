@@ -50,7 +50,7 @@ struct LogReaderView: View {
             entriesSection
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(log)
+        .navigationTitle("Systemlog")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .task {

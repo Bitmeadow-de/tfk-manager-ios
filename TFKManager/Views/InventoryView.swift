@@ -34,7 +34,7 @@ struct InventoryView: View {
             rowsSection
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Inventar")
+        .navigationTitle("Inventarabgleich")
         .searchable(
             text: $query,
             placement: .navigationBarDrawer(displayMode: .always),

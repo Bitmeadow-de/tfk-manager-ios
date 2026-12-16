@@ -1,0 +1,259 @@
+import SwiftUI
+import TFKManagerCore
+
+struct UpdatesView: View {
+    @Environment(AppModel.self) private var model
+
+    @State private var product: [ProductFact] = []
+    @State private var changes: [PackageChange] = []
+    @State private var configChanges: [ConfigChange] = []
+    @State private var errors: [String] = []
+    @State private var selected = 0
+    @State private var isLoading = false
+    @State private var loaded = false
+
+    var body: some View {
+        List {
+            if model.connection == nil {
+                Section {
+                    Text("Aktualisierungen erfordern eine direkte Verbindung zur Firewall.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                if !errors.isEmpty {
+                    Section {
+                        ForEach(Array(errors.enumerated()), id: \.offset) { _, message in
+                            Label(message, systemImage: "exclamationmark.triangle.fill")
+                                .font(.footnote)
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                }
+
+                systemSection
+
+                Section {
+                    Picker("Ansicht", selection: $selected) {
+                        Text("Pakete").tag(0)
+                        Text("Konfigurationsänderungen").tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                }
+
+                if selected == 0 {
+                    packagesSection
+                } else {
+                    configSection
+                }
+
+                if isLoading && !loaded {
+                    Section {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                            Text("Aktualisierungen werden geladen…")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Updates")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    Task { await load() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .disabled(isLoading || model.connection == nil)
+                .accessibilityLabel("Aktualisieren")
+            }
+        }
+        .task {
+            if model.connection != nil && !loaded {
+                await load()
+            }
+        }
+        .refreshable {
+            if model.connection != nil {
+                await load()
+            }
+        }
+    }
+
+    private var systemSection: some View {
+        Section("System") {
+            if product.isEmpty && changes.isEmpty {
+                if isLoading {
+                    ProgressView()
+                } else {
+                    Text("Nichts aufgezeichnet.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                ForEach(product) { fact in
+                    LabeledContent(productLabel(fact.kind), value: fact.value)
+                }
+                if let last = changes.first {
+                    LabeledContent("Letzte Paketänderung", value: last.time)
+                }
+            }
+        }
+    }
+
+    private var packagesSection: some View {
+        Section {
+            if changes.isEmpty {
+                Text("Nichts aufgezeichnet.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(changes) { change in
+                    packageRow(change)
+                }
+            }
+        } header: {
+            Text("Pakete")
+        } footer: {
+            if !changes.isEmpty {
+                Text(verbatim: "\(changes.count) \(String(localized: "Einträge"))")
+            }
+        }
+    }
+
+    private var configSection: some View {
+        Section {
+            if configChanges.isEmpty {
+                Text("Nichts aufgezeichnet.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(configChanges) { change in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(change.detail.isEmpty ? String(localized: "Ohne Beschreibung") : change.detail)
+                            .font(.footnote)
+                        Text(verbatim: "\(change.user) · \(change.time)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 1)
+                }
+            }
+        } header: {
+            Text("Konfigurationsänderungen")
+        } footer: {
+            if !configChanges.isEmpty {
+                Text(verbatim: "\(configChanges.count) \(String(localized: "Einträge"))")
+            }
+        }
+    }
+
+    private func packageRow(_ change: PackageChange) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(change.package)
+                    .font(.subheadline.weight(.medium))
+                Spacer(minLength: 8)
+                Text(kindLabel(change.kind))
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(kindColor(change.kind).opacity(0.15), in: Capsule())
+                    .foregroundStyle(kindColor(change.kind))
+            }
+            if !change.from.isEmpty || !change.to.isEmpty {
+                Text(verbatim: "\(change.from) → \(change.to)")
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+            }
+            Text(change.time)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 1)
+    }
+
+    private func productLabel(_ kind: ProductFact.Kind) -> String {
+        switch kind {
+        case .version: String(localized: "Version")
+        case .uptime: String(localized: "Laufzeit")
+        case .lastConfigChange: String(localized: "Letzte Konfigurationsänderung")
+        }
+    }
+
+    private func kindLabel(_ kind: PackageChange.Kind) -> String {
+        switch kind {
+        case .upgraded: String(localized: "Aktualisiert")
+        case .downgraded: String(localized: "Herabgestuft")
+        case .installed: String(localized: "Installiert")
+        case .removed: String(localized: "Entfernt")
+        }
+    }
+
+    private func kindColor(_ kind: PackageChange.Kind) -> Color {
+        switch kind {
+        case .upgraded: .blue
+        case .downgraded: .orange
+        case .installed: .green
+        case .removed: .red
+        }
+    }
+
+    private func load() async {
+        guard let api = model.connection?.api else { return }
+        isLoading = true
+        defer { isLoading = false }
+        var newErrors: [String] = []
+
+        var newProduct: [ProductFact]?
+        do {
+            let info = try await api.loadSystemInformation()
+            let time = try await api.loadSystemTime()
+            newProduct = try UpdatesParser.productFacts(infoData: info, timeData: time)
+        } catch {
+            newErrors.append(String(localized: "Version nicht lesbar: ") + AppModel.message(for: error))
+        }
+
+        var newChanges: [PackageChange]?
+        var batches: [[LogEntry]] = []
+        do {
+            for phrase in ["upgraded", "downgraded", "installed"] {
+                let reply = try await api.loadLog(
+                    "pkg", page: 1, count: 500, severity: "", search: phrase
+                )
+                batches.append(reply.entries)
+            }
+            newChanges = UpdatesParser.packageChanges(batches: batches)
+        } catch {
+            newErrors.append(String(localized: "Paketprotokoll nicht lesbar: ") + AppModel.message(for: error))
+        }
+
+        var newConfig: [ConfigChange]?
+        do {
+            let reply = try await api.loadLog(
+                "audit", page: 1, count: 500, severity: "", search: "changed configuration"
+            )
+            newConfig = UpdatesParser.configChanges(entries: reply.entries)
+        } catch {
+            newErrors.append(String(localized: "Konfigurationsverlauf nicht lesbar: ") + AppModel.message(for: error))
+        }
+
+        if let newProduct { product = newProduct }
+        if let newChanges { changes = newChanges }
+        if let newConfig { configChanges = newConfig }
+        errors = newErrors
+        loaded = true
+    }
+}
+
+#Preview {
+    NavigationStack {
+        UpdatesView()
+    }
+    .environment(AppModel())
+}

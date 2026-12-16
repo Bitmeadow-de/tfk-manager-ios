@@ -1,14 +1,9 @@
 import SwiftUI
 import TFKManagerCore
 
-struct SystemView: View {
+struct ServicesView: View {
     @Environment(AppModel.self) private var model
     @State private var pendingAction: PendingServiceAction?
-    @State private var showsLogReader = false
-    @State private var showsFirewallLog = false
-    @State private var showsActivity = false
-    @State private var showsHistory = false
-    @State private var showsSettings = false
 
     struct PendingServiceAction: Identifiable {
         let id = UUID()
@@ -18,21 +13,6 @@ struct SystemView: View {
 
     var body: some View {
         List {
-            Section {
-                Button {
-                    showsSettings = true
-                } label: {
-                    HStack {
-                        Label("Einstellungen", systemImage: "gearshape")
-                        Spacer()
-                        Image(systemName: "chevron.forward")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-                .tint(.primary)
-            }
-
             if let message = model.serviceMessage {
                 Section {
                     Label(message, systemImage: "info.circle.fill")
@@ -41,101 +21,14 @@ struct SystemView: View {
                 }
             }
 
-            Section {
-                Button {
-                    showsLogReader = true
-                } label: {
-                    HStack {
-                        Label("Protokolle lesen", systemImage: "doc.text.magnifyingglass")
-                        Spacer()
-                        Image(systemName: "chevron.forward")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-                .tint(.primary)
-                .navigationDestination(isPresented: $showsLogReader) {
-                    LogReaderView()
-                }
-                Button {
-                    showsFirewallLog = true
-                } label: {
-                    HStack {
-                        Label("Firewall-Log (live)", systemImage: "shield.lefthalf.filled")
-                        Spacer()
-                        Image(systemName: "chevron.forward")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-                .tint(.primary)
-                .navigationDestination(isPresented: $showsFirewallLog) {
-                    FirewallLogView()
-                }
-            } header: {
-                Text("Protokolle")
-            } footer: {
-                Text("Kernprotokolle werden auf der Firewall gelesen. Das Firewall-Log zeigt Pass-, Block- und Redirect-Ereignisse live.")
-            }
-
-            Section {
-                Button {
-                    showsActivity = true
-                } label: {
-                    HStack {
-                        Label("Netzwerkaktivität", systemImage: "waveform.path.ecg")
-                        Spacer()
-                        Image(systemName: "chevron.forward")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-                .tint(.primary)
-                .navigationDestination(isPresented: $showsActivity) {
-                    NetworkActivityView()
-                }
-                Button {
-                    showsHistory = true
-                } label: {
-                    HStack {
-                        Label("Verlauf", systemImage: "clock.arrow.circlepath")
-                        Spacer()
-                        Image(systemName: "chevron.forward")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-                .tint(.primary)
-                .navigationDestination(isPresented: $showsHistory) {
-                    HistoryView()
-                }
-            } header: {
-                Text("Analyse")
-            } footer: {
-                Text("Verbindet Leases mit den Live-Ereignissen des Firewall-Logs: Aktivität je Segment, Risiko und unbekannte private Adressen. Der Verlauf zeigt aufgezeichnete Änderungen und Stapelergebnisse.")
-            }
-
             servicesSection
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("System")
-        .sheet(isPresented: $showsSettings) {
-            SettingsView()
-        }
+        .navigationTitle("Dienste")
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.refreshServices() }
         .task {
             if model.services == nil { await model.refreshServices() }
-            #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-demoLog") {
-                showsLogReader = true
-            } else if ProcessInfo.processInfo.arguments.contains("-demoFirewall") {
-                showsFirewallLog = true
-            } else if ProcessInfo.processInfo.arguments.contains("-demoActivity") {
-                showsActivity = true
-            } else if ProcessInfo.processInfo.arguments.contains("-demoSettings") {
-                showsSettings = true
-            }
-            #endif
         }
         .confirmationDialog(
             pendingAction.map { title(for: $0) } ?? "",
@@ -262,7 +155,7 @@ struct SystemView: View {
 
 #Preview {
     NavigationStack {
-        SystemView()
+        ServicesView()
     }
     .environment(AppModel())
 }

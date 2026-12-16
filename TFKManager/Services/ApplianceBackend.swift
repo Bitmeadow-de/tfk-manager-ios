@@ -13,6 +13,8 @@ protocol ApplianceBackend: AnyObject, Sendable {
     func applyReservation(_ change: ReservationChange) async throws
 
     func loadServices() async throws -> [ApplianceService]
+    func loadSystemInformation() async throws -> Data
+    func loadSystemTime() async throws -> Data
     func serviceAction(_ action: ServiceAction, id: String) async throws
 
     func loadLog(
