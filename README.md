@@ -1,0 +1,83 @@
+# TFK Manager for iOS
+
+iPhone and iPad client for the TFK Manager appliance data: DHCP leases, address
+range utilisation and the misuse warnings the desktop app shows. This repository
+is the mobile port of [tfk-manager-rust](https://github.com/Borega/tfk-manager-rust);
+the desktop app remains the reference for behaviour and API usage.
+
+Status: early scaffold. The shared parsing package and the appliance/TLS services
+exist; the UI is not built yet.
+
+## Requirements
+
+- Xcode 26 or newer (the project builds with the iOS 17 SDK and Swift 6)
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49+ (`brew install xcodegen`)
+- iOS 17.0+ deployment target, iPhone and iPad
+
+## Setup
+
+```sh
+xcodegen generate            # writes TFKManager.xcodeproj from project.yml
+open TFKManager.xcodeproj
+```
+
+The generated `.xcodeproj` is ignored by git; `project.yml` is the source of
+truth. Re-run `xcodegen generate` after changing targets or build settings.
+
+Run the shared unit tests:
+
+```sh
+cd Packages/TFKManagerCore && swift test
+```
+
+Build the app without signing:
+
+```sh
+xcodebuild -project TFKManager.xcodeproj -scheme TFKManager \
+  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
+
+## Layout
+
+| Path | Contents |
+|------|----------|
+| `Packages/TFKManagerCore` | Platform-independent logic: origin normalisation, lease parsing (Swift Testing tests) |
+| `TFKManager/Services` | `ApplianceAPI` (OPNsense session), `TLSChallengeDelegate` (trust on first use), `SecureStore` (Keychain) |
+| `TFKManager/Views` | SwiftUI screens |
+| `TFKManager/Resources` | Asset catalog and string catalog (German source language, English translations) |
+
+## Roadmap
+
+The desktop parity plan lives in the desktop repository (`docs/PLAN.md`). On iOS
+it is ported in phases:
+
+1. Connection flow with certificate trust on first use, stored in the Keychain
+   and gated by Face ID / Touch ID / passcode.
+2. Lease overview: static reservations and dynamic leases per network, capacity
+   and misuse warnings, pull to refresh.
+3. Inventory comparison and dynamic → static conversion.
+4. Firewall log, services and the system log reader.
+
+The HTTP layer is designed for direct appliance login first; the delegated
+`tfk-manager-server` audience is intended to be added without a rewrite.
+
+## Security notes
+
+- The appliance may use a self-signed certificate. The app shows the SHA-256
+  fingerprint (trust on first use) and remembers the approved certificate per
+  appliance origin; it never disables TLS verification silently.
+- Credentials and approved fingerprints live in the Keychain
+  (`WhenUnlockedThisDeviceOnly`) and are unlocked with biometrics or the device
+  passcode.
+- Only HTTPS origins are accepted; a missing port defaults to 81, matching the
+  desktop client.
+
+## Identifiers
+
+`de.bitmeadow.tfkmanager` is provisional. Set the final bundle identifier and
+Apple Developer team in Xcode (Signing & Capabilities) and in `project.yml` once
+known; keep the Keychain service in `SecureStore` in sync with it.
+
+## Licence
+
+[PolyForm Noncommercial 1.0.0](LICENSE), same as the desktop client.

@@ -1,0 +1,20 @@
+{
+  "sourceLanguage" : "de",
+  "strings" : {
+    "TFK Manager" : {
+      "extractionState" : "manual"
+    },
+    "Verbindung und Leases folgen im nächsten Schritt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection and leases will follow in the next step."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
