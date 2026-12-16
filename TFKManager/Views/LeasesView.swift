@@ -1,12 +1,38 @@
 import SwiftUI
 import TFKManagerCore
 
+enum LeaseKindFilter: String, CaseIterable, Identifiable {
+    case all
+    case staticReservation
+    case dynamic
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: String(localized: "Alle")
+        case .staticReservation: String(localized: "Statisch")
+        case .dynamic: String(localized: "Dynamisch")
+        }
+    }
+
+    func matches(_ lease: Lease) -> Bool {
+        switch self {
+        case .all: true
+        case .staticReservation: lease.kind == .staticReservation
+        case .dynamic: lease.kind == .dynamic
+        }
+    }
+}
+
 struct LeasesView: View {
     @Environment(AppModel.self) private var model
     @State private var searchText = ""
     @State private var showsRanges = false
     @State private var conversionTarget: Lease?
     @State private var showsSettings = false
+    @State private var network: LeaseNetwork = .green
+    @State private var kindFilter: LeaseKindFilter = .all
 
     var body: some View {
         List {
@@ -24,9 +50,7 @@ struct LeasesView: View {
                         .foregroundStyle(.green)
                 }
             }
-            ForEach(displayedNetworks) { network in
-                section(for: network)
-            }
+            networkSection
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Aktuelle Leases")
@@ -35,6 +59,9 @@ struct LeasesView: View {
             placement: .navigationBarDrawer(displayMode: .always),
             prompt: Text("Name, IP oder MAC")
         )
+        .safeAreaInset(edge: .top, spacing: 0) {
+            filterBar
+        }
         .refreshable { await model.refreshLeases() }
         .task {
             if model.leases == nil { await model.refreshLeases() }
@@ -42,6 +69,9 @@ struct LeasesView: View {
             if conversionTarget == nil,
                ProcessInfo.processInfo.arguments.contains("-demoConversion") {
                 conversionTarget = model.leases?.dynamicLeases.first
+            }
+            if ProcessInfo.processInfo.arguments.contains("-demoBYOD") {
+                network = .byod
             }
             #endif
         }
@@ -58,24 +88,66 @@ struct LeasesView: View {
         }
     }
 
+    // MARK: - Filters
+
+    private var filterBar: some View {
+        VStack(spacing: 8) {
+            Picker("Netz", selection: $network) {
+                ForEach(LeaseNetwork.allCases) { network in
+                    Text(network.rawValue).tag(network)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            Picker("Typ", selection: $kindFilter) {
+                ForEach(LeaseKindFilter.allCases) { filter in
+                    Text(filter.title).tag(filter)
+                }
+            }
+            .pickerStyle(.segmented)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+
     private var isSearching: Bool {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    private var displayedNetworks: [LeaseNetwork] {
-        guard isSearching else { return LeaseNetwork.allCases }
-        return LeaseNetwork.allCases.filter { !visibleLeases(for: $0).isEmpty }
+    private var totalInNetwork: Int {
+        model.leases?.all.count { $0.network == network.rawValue } ?? 0
     }
 
+    private var visibleLeases: [Lease] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = (model.leases?.all ?? []).filter { lease in
+            guard lease.network == network.rawValue, kindFilter.matches(lease) else { return false }
+            guard !query.isEmpty else { return true }
+            return lease.hostname.localizedCaseInsensitiveContains(query)
+                || lease.ip.localizedCaseInsensitiveContains(query)
+                || lease.mac.localizedCaseInsensitiveContains(query)
+        }
+        return matches.sorted { lhs, rhs in
+            if lhs.kind != rhs.kind { return lhs.kind == .staticReservation }
+            let left = IPv4Address(lhs.ip)?.rawValue ?? UInt32.max
+            let right = IPv4Address(rhs.ip)?.rawValue ?? UInt32.max
+            if left != right { return left < right }
+            return lhs.hostname.localizedCaseInsensitiveCompare(rhs.hostname) == .orderedAscending
+        }
+    }
+
+    // MARK: - Sections
+
     @ViewBuilder
-    private func section(for network: LeaseNetwork) -> some View {
-        let leases = visibleLeases(for: network)
+    private var networkSection: some View {
+        let leases = visibleLeases
         Section {
             if !isSearching {
                 usageSummary(for: network)
             }
             if leases.isEmpty {
-                Text("Keine Geräte in diesem Netz.")
+                Text(emptyMessage)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else {
@@ -94,8 +166,25 @@ struct LeasesView: View {
                 }
             }
         } header: {
-            Text(network.rawValue)
+            HStack(alignment: .firstTextBaseline) {
+                Text(network.rawValue)
+                Spacer()
+                Text(verbatim: "\(leases.count) \(String(localized: "Einträge"))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        } footer: {
+            if !leases.isEmpty, leases.count != totalInNetwork {
+                Text(verbatim: "\(leases.count) \(String(localized: "von")) \(totalInNetwork)")
+            }
         }
+    }
+
+    private var emptyMessage: String {
+        if isSearching || kindFilter != .all {
+            return String(localized: "Keine Geräte passen zu Suche oder Filter.")
+        }
+        return String(localized: "Keine Geräte in diesem Netz.")
     }
 
     @ViewBuilder
@@ -170,8 +259,6 @@ struct LeasesView: View {
                 systemImage: "network.slash",
                 description: Text("Die Firewall hat keine Reservierungen oder dynamischen Leases geliefert.")
             )
-        } else if isSearching && displayedNetworks.isEmpty {
-            ContentUnavailableView.search(text: searchText)
         }
     }
 
@@ -205,25 +292,6 @@ struct LeasesView: View {
             }
             .disabled(model.isLoadingLeases)
             .accessibilityLabel("Aktualisieren")
-        }
-    }
-
-    private func visibleLeases(for network: LeaseNetwork) -> [Lease] {
-        guard let all = model.leases?.all else { return [] }
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matches = all.filter { lease in
-            guard lease.network == network.rawValue else { return false }
-            guard !query.isEmpty else { return true }
-            return lease.hostname.localizedCaseInsensitiveContains(query)
-                || lease.ip.localizedCaseInsensitiveContains(query)
-                || lease.mac.localizedCaseInsensitiveContains(query)
-        }
-        return matches.sorted { lhs, rhs in
-            if lhs.kind != rhs.kind { return lhs.kind == .staticReservation }
-            let left = IPv4Address(lhs.ip)?.rawValue ?? UInt32.max
-            let right = IPv4Address(rhs.ip)?.rawValue ?? UInt32.max
-            if left != right { return left < right }
-            return lhs.hostname.localizedCaseInsensitiveCompare(rhs.hostname) == .orderedAscending
         }
     }
 

@@ -1,6 +1,6 @@
 # App Store submission – TFK Manager (`de.bitmeadow.tfkmanager`)
 
-Version **1.0.0** (build **3**), minimum iOS 17.0, iPhone + iPad, German primary
+Version **1.0.0** (build **4**), minimum iOS 17.0, iPhone + iPad, German primary
 language with English localization.
 
 ## Already prepared in the repo
@@ -12,7 +12,7 @@ language with English localization.
 | Usage descriptions | `NSFaceIDUsageDescription`, `NSLocalNetworkUsageDescription` in `Info.plist` plus German/English translations in `TFKManager/Resources/InfoPlist.xcstrings` |
 | Localizations | `Localizable.xcstrings` German source + English translations (delivered as `de.lproj` and `en.lproj`) |
 | Export compliance | `ITSAppUsesNonExemptEncryption = false` in `Info.plist` |
-| Version | `MARKETING_VERSION = 1.0.0`, `CURRENT_PROJECT_VERSION = 1` in `project.yml` |
+| Version | `MARKETING_VERSION = 1.0.0`, `CURRENT_PROJECT_VERSION = 4` in `project.yml` |
 | Orientations / devices | iPhone portrait + landscape, iPad all orientations, `TARGETED_DEVICE_FAMILY = 1,2` |
 | Tests | `TFKManager` scheme runs the package tests; final run via Xcode: 44 tests in 10 suites passed |
 

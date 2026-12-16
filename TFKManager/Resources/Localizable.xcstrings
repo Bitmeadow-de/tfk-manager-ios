@@ -3201,6 +3201,28 @@
           }
         }
       }
+    },
+    "Typ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type"
+          }
+        }
+      }
+    },
+    "Keine Geräte passen zu Suche oder Filter.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No devices match the search or filter."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
