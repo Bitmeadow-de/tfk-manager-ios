@@ -55,11 +55,12 @@ Xcode and archive/export again.
      `AppStore/metadata/` (`de-DE.md`, `en-US.md`, `listing.json`).
    - Add English localization if you want the English listing text/screenshots.
 
-3. **Host the legal pages**
-   - **Privacy Policy URL** (required): publish `AppStore/docs/privacy-policy.md`
-     as a public HTTPS page (GitHub Pages, school website, etc.). Replace the
-     `[support@example.com]` placeholder with a real contact address.
-   - **Support URL** (required): a public page with a contact email/address.
+3. **Legal pages (already published)**
+   - **Privacy Policy URL:** https://bitmeadow-de.github.io/tfk-manager-legal/privacy/
+   - **Support URL:** https://bitmeadow-de.github.io/tfk-manager-legal/support/
+   - Source repo: https://github.com/Bitmeadow-de/tfk-manager-legal (public,
+     GitHub Pages from `docs/`). Contact is via GitHub Issues; edit and push
+     there if you want a different contact address or wording.
 
 4. **Capture final screenshots**
    - App Store Connect requires at least one set for **iPhone 6.9"**
