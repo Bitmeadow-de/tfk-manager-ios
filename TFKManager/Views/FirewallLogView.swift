@@ -102,7 +102,7 @@ struct FirewallLogView: View {
             } else if model.connection == nil {
                 Text("Für das Live-Log ist eine direkte Verbindung zur Firewall nötig.")
             } else {
-                Text(verbatim: "\(log.events.count) / \(FirewallLogModel.limit) · \(String(localized: "insgesamt")) \(log.total)")
+                Text(verbatim: "\(log.events.count) / \(FirewallLogModel.limit) · \(L10n.s("insgesamt")) \(log.total)")
             }
         }
     }
@@ -193,14 +193,14 @@ struct FirewallLogView: View {
     // MARK: - Labels
 
     private var statusText: String {
-        if isDemo { return String(localized: "Demo-Daten") }
+        if isDemo { return L10n.s("Demo-Daten") }
         switch log.status {
-        case .idle: return String(localized: "Noch nicht gestartet.")
-        case .connecting: return String(localized: "Verbindung wird hergestellt…")
-        case .streaming: return String(localized: "Live")
-        case .retrying(let seconds, _): return String(localized: "Neuer Versuch in") + " \(seconds) s"
-        case .stale: return String(localized: "Keine neuen Ereignisse, Verbindung wird erneuert…")
-        case .stopped: return String(localized: "Gestoppt")
+        case .idle: return L10n.s("Noch nicht gestartet.")
+        case .connecting: return L10n.s("Verbindung wird hergestellt…")
+        case .streaming: return L10n.s("Live")
+        case .retrying(let seconds, _): return L10n.s("Neuer Versuch in") + " \(seconds) s"
+        case .stale: return L10n.s("Keine neuen Ereignisse, Verbindung wird erneuert…")
+        case .stopped: return L10n.s("Gestoppt")
         case .failed(let reason): return reason
         }
     }
@@ -217,18 +217,18 @@ struct FirewallLogView: View {
 
     private func filterLabel(_ filter: FirewallLogFilter) -> String {
         switch filter {
-        case .all: String(localized: "Alle")
-        case .pass: String(localized: "Pass")
-        case .block: String(localized: "Block")
-        case .redirect: String(localized: "Redirect")
+        case .all: L10n.s("Alle")
+        case .pass: L10n.s("Pass")
+        case .block: L10n.s("Block")
+        case .redirect: L10n.s("Redirect")
         }
     }
 
     private func actionLabel(_ action: String) -> String {
         switch action {
-        case "pass": String(localized: "Pass")
-        case "block", "drop": String(localized: "Block")
-        case "rdr": String(localized: "Redirect")
+        case "pass": L10n.s("Pass")
+        case "block", "drop": L10n.s("Block")
+        case "rdr": L10n.s("Redirect")
         default: action
         }
     }
@@ -244,8 +244,8 @@ struct FirewallLogView: View {
 
     private func directionLabel(_ direction: String) -> String {
         switch direction {
-        case "in": String(localized: "eingehend")
-        case "out": String(localized: "ausgehend")
+        case "in": L10n.s("eingehend")
+        case "out": L10n.s("ausgehend")
         default: direction
         }
     }

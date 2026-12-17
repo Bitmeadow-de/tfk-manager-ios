@@ -28,7 +28,7 @@ struct BulkReviewView: View {
         if let host = model.connection?.origin.host {
             return "\(host) · \(network.rawValue)"
         }
-        return "\(String(localized: "Demo-Modus")) · \(network.rawValue)"
+        return "\(L10n.s("Demo-Modus")) · \(network.rawValue)"
     }
 
     private var canRun: Bool {
@@ -58,7 +58,7 @@ struct BulkReviewView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(isApplying ? String(localized: "Abbrechen") : String(localized: "Schließen")) {
+                    Button(isApplying ? L10n.s("Abbrechen") : L10n.s("Schließen")) {
                         if isApplying {
                             cancelRequested = true
                         } else {
@@ -94,7 +94,7 @@ struct BulkReviewView: View {
                         confirmed = false
                         lines = []
                     } label: {
-                        Text(allSelected ? String(localized: "Alle abwählen") : String(localized: "Alle auswählen"))
+                        Text(allSelected ? L10n.s("Alle abwählen") : L10n.s("Alle auswählen"))
                             .font(.caption)
                     }
                     .buttonStyle(.borderless)
@@ -138,7 +138,7 @@ struct BulkReviewView: View {
             }
             .disabled(isApplying)
             ForEach(Array(choices[index].blockers.enumerated()), id: \.offset) { _, blocker in
-                Text(verbatim: "⚠︎ " + String(localized: "Auswählen löscht auch") + " \(blocker.hostname) · \(blocker.ip) · \(blocker.mac)")
+                Text(verbatim: "⚠︎ " + L10n.s("Auswählen löscht auch") + " \(blocker.hostname) · \(blocker.ip) · \(blocker.mac)")
                     .font(.caption2)
                     .foregroundStyle(.red)
             }
@@ -155,7 +155,7 @@ struct BulkReviewView: View {
                     lines = []
                 }
             if !dryRun {
-                Text(String(localized: "Ziel: ") + liveDestination)
+                Text(L10n.s("Ziel: ") + liveDestination)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Toggle("Ich bestätige die ausgewählten Änderungen", isOn: $confirmed)
@@ -170,7 +170,7 @@ struct BulkReviewView: View {
                         Text("Wird ausgeführt…")
                     }
                 } else {
-                    Text(dryRun ? String(localized: "Vorschau ausführen") : String(localized: "Ausgewählte Änderungen anwenden"))
+                    Text(dryRun ? L10n.s("Vorschau ausführen") : L10n.s("Ausgewählte Änderungen anwenden"))
                 }
             }
             .disabled(!canRun)
@@ -211,14 +211,14 @@ struct BulkReviewView: View {
             do {
                 try batch.validate(against: baseline)
             } catch let error as ReservationBatchError {
-                lines = [String(localized: "Vorprüfung gestoppt: ") + describe(error)]
+                lines = [L10n.s("Vorprüfung gestoppt: ") + describe(error)]
                 return
             } catch {
                 lines = [AppModel.message(for: error)]
                 return
             }
             var preview = [
-                "\(network.rawValue) · \(batch.operations.count) \(String(localized: "geplante Änderungen"))"
+                "\(network.rawValue) · \(batch.operations.count) \(L10n.s("geplante Änderungen"))"
             ]
             preview.append(contentsOf: batch.operations.map { "Probelauf · " + AppModel.describe(operationChange($0)) })
             lines = preview
@@ -249,49 +249,49 @@ struct BulkReviewView: View {
 
     private func verbTitle(_ verb: BulkVerb) -> String {
         switch verb {
-        case .add: String(localized: "Hinzufügen")
-        case .update: String(localized: "Aktualisieren")
-        case .delete: String(localized: "Entfernen")
+        case .add: L10n.s("Hinzufügen")
+        case .update: L10n.s("Aktualisieren")
+        case .delete: L10n.s("Entfernen")
         }
     }
 
     private func choiceTitle(_ operation: BulkOperation) -> String {
         switch operation {
         case .add(let lease), .delete(let lease):
-            let name = lease.hostname.isEmpty ? String(localized: "Ohne Namen") : lease.hostname
+            let name = lease.hostname.isEmpty ? L10n.s("Ohne Namen") : lease.hostname
             return "\(name) · \(lease.ip) · \(lease.mac)"
         case .update(let old, let new):
-            let name = old.hostname.isEmpty ? (new.hostname.isEmpty ? String(localized: "Ohne Namen") : new.hostname) : old.hostname
+            let name = old.hostname.isEmpty ? (new.hostname.isEmpty ? L10n.s("Ohne Namen") : new.hostname) : old.hostname
             return "\(name) · \(old.ip) · \(old.mac) → \(new.ip) · \(new.mac)"
         }
     }
 
     private func verbDescription(_ operation: BulkOperation) -> String {
         switch operation {
-        case .add: String(localized: "Neue Reservierung anlegen")
-        case .update: String(localized: "Vorhandene Reservierung aktualisieren")
-        case .delete: String(localized: "Reservierung auf der Firewall löschen")
+        case .add: L10n.s("Neue Reservierung anlegen")
+        case .update: L10n.s("Vorhandene Reservierung aktualisieren")
+        case .delete: L10n.s("Reservierung auf der Firewall löschen")
         }
     }
 
     private func describe(_ error: ReservationBatchError) -> String {
         switch error {
         case .staleReservation(let name, let ip):
-            return String(localized: "Reservierung geändert: ") + "\(name) · \(ip)"
+            return L10n.s("Reservierung geändert: ") + "\(name) · \(ip)"
         case .duplicateMAC(let mac):
-            return String(localized: "Mehrere Reservierungen nutzen") + " \(mac)"
+            return L10n.s("Mehrere Reservierungen nutzen") + " \(mac)"
         case .conflict(let name, let key):
-            return "\(name) " + String(localized: "kollidiert mit") + " \(key)"
+            return "\(name) " + L10n.s("kollidiert mit") + " \(key)"
         }
     }
 
     private func color(for line: String) -> Color {
         if line.hasPrefix("OK") || line.hasPrefix("Probelauf") { return .secondary }
-        if line.hasPrefix(String(localized: "Abgelehnt")) || line.hasPrefix(String(localized: "Unbestätigt"))
-            || line.hasPrefix(String(localized: "Vorprüfung gestoppt")) {
+        if line.hasPrefix(L10n.s("Abgelehnt")) || line.hasPrefix(L10n.s("Unbestätigt"))
+            || line.hasPrefix(L10n.s("Vorprüfung gestoppt")) {
             return .red
         }
-        if line.hasPrefix(String(localized: "Abgebrochen")) { return .orange }
+        if line.hasPrefix(L10n.s("Abgebrochen")) { return .orange }
         return .primary
     }
 }

@@ -140,7 +140,7 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
             do {
                 account = try CredentialStore.apiAccount(
                     origin: origin,
-                    prompt: String(localized: "API-Zugang für den Reservierungsabgleich entsperren.")
+                    prompt: L10n.s("API-Zugang für den Reservierungsabgleich entsperren.")
                 )
             } catch is CancellationError {
                 throw CancellationError()
@@ -237,7 +237,7 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
             do {
                 try await refresh(ifUnchangedSince: seen)
             } catch {
-                throw ApplianceWriteError.uncertain(String(localized: "Die Sitzung ist während des Schreibens abgelaufen."))
+                throw ApplianceWriteError.uncertain(L10n.s("Die Sitzung ist während des Schreibens abgelaufen."))
             }
             do {
                 (data, response) = try await send(writeRequest(change))
@@ -247,7 +247,7 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
                 throw ApplianceWriteError.uncertain(error.localizedDescription)
             }
             if Self.looksExpired(response) {
-                throw ApplianceWriteError.uncertain(String(localized: "Die Sitzung ist während des Schreibens abgelaufen."))
+                throw ApplianceWriteError.uncertain(L10n.s("Die Sitzung ist während des Schreibens abgelaufen."))
             }
         }
 
@@ -353,7 +353,7 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
             throw ApplianceWriteError.uncertain(error.localizedDescription)
         }
         if Self.looksExpired(response) {
-            throw ApplianceWriteError.uncertain(String(localized: "Die Sitzung ist während der Aktion abgelaufen."))
+            throw ApplianceWriteError.uncertain(L10n.s("Die Sitzung ist während der Aktion abgelaufen."))
         }
         guard (200..<300).contains(response.statusCode) else {
             let reply = String(data: data, encoding: .utf8) ?? ""

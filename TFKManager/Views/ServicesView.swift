@@ -100,7 +100,7 @@ struct ServicesView: View {
                 }
             }
             Spacer(minLength: 8)
-            Text(service.running ? String(localized: "läuft") : String(localized: "gestoppt"))
+            Text(service.running ? L10n.s("läuft") : L10n.s("gestoppt"))
                 .font(.caption2.weight(.semibold))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
@@ -128,27 +128,27 @@ struct ServicesView: View {
 
     private func actionLabel(_ action: ServiceAction) -> String {
         switch action {
-        case .start: String(localized: "Starten")
-        case .restart: String(localized: "Neu starten")
-        case .stop: String(localized: "Stoppen")
+        case .start: L10n.s("Starten")
+        case .restart: L10n.s("Neu starten")
+        case .stop: L10n.s("Stoppen")
         }
     }
 
     private func title(for pending: PendingServiceAction) -> String {
         let name = pending.service.name.isEmpty ? pending.service.id : pending.service.name
         switch pending.action {
-        case .start: return String(localized: "Dienst starten?") + " (\(name))"
-        case .restart: return String(localized: "Dienst neu starten?") + " (\(name))"
-        case .stop: return String(localized: "Dienst stoppen?") + " (\(name))"
+        case .start: return L10n.s("Dienst starten?") + " (\(name))"
+        case .restart: return L10n.s("Dienst neu starten?") + " (\(name))"
+        case .stop: return L10n.s("Dienst stoppen?") + " (\(name))"
         }
     }
 
     private func message(for pending: PendingServiceAction) -> String {
         let name = pending.service.name.isEmpty ? pending.service.id : pending.service.name
         switch pending.action {
-        case .start: return name + " " + String(localized: "wird auf der Firewall gestartet.")
-        case .restart: return name + " " + String(localized: "wird auf der Firewall neu gestartet. Verbindungen können kurz abbrechen.")
-        case .stop: return name + " " + String(localized: "wird auf der Firewall gestoppt. Dienste, die den Dienst nutzen, sind nicht mehr erreichbar.")
+        case .start: return name + " " + L10n.s("wird auf der Firewall gestartet.")
+        case .restart: return name + " " + L10n.s("wird auf der Firewall neu gestartet. Verbindungen können kurz abbrechen.")
+        case .stop: return name + " " + L10n.s("wird auf der Firewall gestoppt. Dienste, die den Dienst nutzen, sind nicht mehr erreichbar.")
         }
     }
 }

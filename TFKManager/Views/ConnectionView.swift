@@ -38,7 +38,7 @@ struct ConnectionView: View {
                 ))
                 if savedPasswordExists {
                     Label {
-                        Text(verbatim: "\(String(localized: "Passwort gespeichert")) · \(model.username)")
+                        Text(verbatim: "\(L10n.s("Passwort gespeichert")) · \(model.username)")
                     } icon: {
                         Image(systemName: "key.fill")
                     }
@@ -64,7 +64,7 @@ struct ConnectionView: View {
                             ProgressView()
                                 .controlSize(.small)
                         }
-                        Text(model.isConnecting ? String(localized: "Anmeldung läuft…") : String(localized: "Anmelden"))
+                        Text(model.isConnecting ? L10n.s("Anmeldung läuft…") : L10n.s("Anmelden"))
                         Spacer()
                     }
                 }

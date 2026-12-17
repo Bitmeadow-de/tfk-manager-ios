@@ -43,6 +43,15 @@ final class AppModel {
     /// Screenshot and preview fixture; never used against an appliance.
     private(set) var isDemo = false
 
+    /// In-app language override; persisted and applied immediately.
+    var language: AppLanguage = LanguageStore.stored {
+        didSet {
+            guard language != oldValue else { return }
+            LanguageStore.stored = language
+            LanguageBundle.apply(language)
+        }
+    }
+
     /// Refreshes leases in the background (about two minutes, backing off on failures).
     var autoRefreshLeases = false {
         didSet {
@@ -63,6 +72,7 @@ final class AppModel {
     private var loggedUsage: [LeaseNetwork: NetworkUsage] = [:]
 
     init() {
+        LanguageBundle.apply(LanguageStore.stored)
         if let profile = ProfileStore.load() {
             address = profile.address
             username = profile.username
@@ -107,7 +117,7 @@ final class AppModel {
 
         let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !user.isEmpty else {
-            errorMessage = String(localized: "Benutzername fehlt.")
+            errorMessage = L10n.s("Benutzername fehlt.")
             return
         }
         username = user
@@ -122,9 +132,9 @@ final class AppModel {
                 guard let saved = try CredentialStore.password(
                     origin: origin,
                     username: user,
-                    prompt: String(localized: "Passwort für die Firewall eingeben.")
+                    prompt: L10n.s("Passwort für die Firewall eingeben.")
                 ) else {
-                    errorMessage = String(localized: "Bitte das Passwort eingeben.")
+                    errorMessage = L10n.s("Bitte das Passwort eingeben.")
                     return
                 }
                 secret = saved
@@ -133,7 +143,7 @@ final class AppModel {
                 return
             }
         } else {
-            errorMessage = String(localized: "Bitte das Passwort eingeben.")
+            errorMessage = L10n.s("Bitte das Passwort eingeben.")
             return
         }
         attemptPassword = secret
@@ -359,16 +369,16 @@ final class AppModel {
     func performServiceAction(_ action: ServiceAction, on service: ApplianceService) async {
         guard let api = connection?.api, !isActingOnService else {
             if !isActingOnService {
-                serviceMessage = String(localized: "Im Demo-Modus wird nichts auf die Firewall geschrieben.")
+                serviceMessage = L10n.s("Im Demo-Modus wird nichts auf die Firewall geschrieben.")
             }
             return
         }
         guard action.isAvailable(service) else {
-            serviceMessage = String(localized: "Diese Aktion ist für den Dienst nicht verfügbar.")
+            serviceMessage = L10n.s("Diese Aktion ist für den Dienst nicht verfügbar.")
             return
         }
         isActingOnService = true
-        serviceMessage = String(localized: "Aktion läuft…")
+        serviceMessage = L10n.s("Aktion läuft…")
         defer { isActingOnService = false }
         do {
             try await api.serviceAction(action, id: service.id)
@@ -376,7 +386,7 @@ final class AppModel {
             let rows = try? await api.loadServices()
             if let rows { services = rows }
             let now = rows?.first { $0.id == service.id }?.running ?? service.running
-            serviceMessage = String(localized: "Dienst aktualisiert: ") + "\(service.name) · \(Self.serviceState(before: service.running, after: now))"
+            serviceMessage = L10n.s("Dienst aktualisiert: ") + "\(service.name) · \(Self.serviceState(before: service.running, after: now))"
         } catch {
             serviceMessage = Self.message(for: error)
             if case ApplianceWriteError.uncertain = error {
@@ -387,8 +397,8 @@ final class AppModel {
     }
 
     private static func serviceState(before: Bool, after: Bool) -> String {
-        let was = before ? String(localized: "läuft") : String(localized: "gestoppt")
-        let now = after ? String(localized: "läuft") : String(localized: "gestoppt")
+        let was = before ? L10n.s("läuft") : L10n.s("gestoppt")
+        let now = after ? L10n.s("läuft") : L10n.s("gestoppt")
         return "\(was) → \(now)"
     }
 
@@ -411,7 +421,7 @@ final class AppModel {
 
     func applyReservation(_ change: ReservationChange) async -> Bool {
         guard let api = connection?.api else {
-            writeError = String(localized: "Im Demo-Modus wird nichts auf die Firewall geschrieben.")
+            writeError = L10n.s("Im Demo-Modus wird nichts auf die Firewall geschrieben.")
             return false
         }
         guard !isWriting else { return false }
@@ -423,7 +433,7 @@ final class AppModel {
             try await api.applyReservation(change)
             recordRun(["OK · " + Self.describe(change)])
             await refreshLeases()
-            writeMessage = String(localized: "Reservierung gespeichert.")
+            writeMessage = L10n.s("Reservierung gespeichert.")
             return true
         } catch {
             writeError = Self.message(for: error)
@@ -455,7 +465,7 @@ final class AppModel {
         shouldCancel: () -> Bool = { false }
     ) async -> [String] {
         guard let api = connection?.api else {
-            return [String(localized: "Im Demo-Modus wird nichts auf die Firewall geschrieben.")]
+            return [L10n.s("Im Demo-Modus wird nichts auf die Firewall geschrieben.")]
         }
         guard !isWriting else { return [] }
         isWriting = true
@@ -465,7 +475,7 @@ final class AppModel {
         do {
             try batch.validate(against: baseline)
         } catch let error as ReservationBatchError {
-            return [String(localized: "Vorprüfung gestoppt: ") + Self.batchMessage(for: error)]
+            return [L10n.s("Vorprüfung gestoppt: ") + Self.batchMessage(for: error)]
         } catch {
             return [Self.message(for: error)]
         }
@@ -473,36 +483,36 @@ final class AppModel {
         var lines: [String] = []
         for (index, change) in changes.enumerated() {
             if shouldCancel() {
-                lines.append(String(localized: "Abgebrochen vor Element") + " \(index + 1) \(String(localized: "von")) \(changes.count).")
+                lines.append(L10n.s("Abgebrochen vor Element") + " \(index + 1) \(L10n.s("von")) \(changes.count).")
                 break
             }
             do {
                 try await api.applyReservation(change)
                 lines.append("OK · " + Self.describe(change))
             } catch ApplianceWriteError.rejected(let detail) {
-                lines.append(String(localized: "Abgelehnt") + " · \(Self.describe(change)): \(detail)")
+                lines.append(L10n.s("Abgelehnt") + " · \(Self.describe(change)): \(detail)")
             } catch {
                 let remaining = changes.count - index - 1
                 lines.append(
-                    String(localized: "Unbestätigt") + " · \(Self.describe(change)): "
+                    L10n.s("Unbestätigt") + " · \(Self.describe(change)): "
                         + Self.message(for: error) + " "
-                        + String(localized: "Verbleibende Aktionen übersprungen.") + " (\(remaining))"
+                        + L10n.s("Verbleibende Aktionen übersprungen.") + " (\(remaining))"
                 )
                 break
             }
         }
         recordRun(lines)
         await refreshLeases()
-        writeMessage = String(localized: "Stapel abgeschlossen.")
+        writeMessage = L10n.s("Stapel abgeschlossen.")
         return lines
     }
 
     static func describe(_ change: ReservationChange) -> String {
         let verb: String
         switch change.path {
-        case "add_static_lease": verb = String(localized: "Hinzufügen")
-        case "update_static_lease": verb = String(localized: "Aktualisieren")
-        case "del_static_lease": verb = String(localized: "Entfernen")
+        case "add_static_lease": verb = L10n.s("Hinzufügen")
+        case "update_static_lease": verb = L10n.s("Aktualisieren")
+        case "del_static_lease": verb = L10n.s("Entfernen")
         default: verb = change.path
         }
         return "\(verb) \(change.lease.hostname) · \(change.lease.ip) · \(change.lease.mac)"
@@ -511,11 +521,11 @@ final class AppModel {
     private static func batchMessage(for error: ReservationBatchError) -> String {
         switch error {
         case .staleReservation(let name, let ip):
-            return String(localized: "Reservierung geändert: ") + "\(name) · \(ip). " + String(localized: "Leases aktualisieren und erneut prüfen.")
+            return L10n.s("Reservierung geändert: ") + "\(name) · \(ip). " + L10n.s("Leases aktualisieren und erneut prüfen.")
         case .duplicateMAC(let mac):
-            return String(localized: "Mehrere Reservierungen nutzen") + " \(mac)."
+            return L10n.s("Mehrere Reservierungen nutzen") + " \(mac)."
         case .conflict(let name, let key):
-            return "\(name) " + String(localized: "kollidiert mit") + " \(key)."
+            return "\(name) " + L10n.s("kollidiert mit") + " \(key)."
         }
     }
 
@@ -573,6 +583,7 @@ final class AppModel {
         ranges = RangeStore.load(origin: origin)
         peaks = PeakStore.load(origin: origin)
         loggedUsage = [:]
+        firewall.reset()
         remember(origin: origin, username: username, password: password)
         connection = Connection(api: api, origin: origin, username: username)
         leaseFailures = 0
@@ -604,54 +615,57 @@ final class AppModel {
 
     static func message(for error: Error) -> String {
         if error is CancellationError {
-            return String(localized: "Abgebrochen.")
+            return L10n.s("Abgebrochen.")
         }
         if let error = error as? ApplianceAPIError {
             switch error {
             case .invalidResponse:
-                return String(localized: "Die Firewall hat unerwartet geantwortet.")
+                return L10n.s("Die Firewall hat unerwartet geantwortet.")
             case .httpStatus(let status):
-                return String(localized: "Die Firewall hat einen HTTP-Fehler gemeldet.") + " (HTTP \(status))"
+                return L10n.s("Die Firewall hat einen HTTP-Fehler gemeldet.") + " (HTTP \(status))"
             case .loginRejected:
-                return String(localized: "Anmeldung abgelehnt. Benutzername und Passwort prüfen.")
+                return L10n.s("Anmeldung abgelehnt. Benutzername und Passwort prüfen.")
             case .missingOrigin:
-                return String(localized: "Die Firewall hat eine ungültige Weiterleitung geliefert.")
+                return L10n.s("Die Firewall hat eine ungültige Weiterleitung geliefert.")
             case .sessionExpired:
-                return String(localized: "Sitzung abgelaufen. Bitte erneut anmelden.")
+                return L10n.s("Sitzung abgelaufen. Bitte erneut anmelden.")
             case .certificateNeedsApproval:
-                return String(localized: "Das Zertifikat der Firewall ist nicht vertraut.")
+                return L10n.s("Das Zertifikat der Firewall ist nicht vertraut.")
             }
         }
         if let error = error as? LeaseParserError {
             switch error {
             case .invalidJSON:
-                return String(localized: "Die Firewall hat ungültige Lease-Daten geliefert.")
+                return L10n.s("Die Firewall hat ungültige Lease-Daten geliefert.")
             case .missingStaticNetwork(let name):
-                return String(localized: "Die Firewall hat ein Netz nicht geliefert.") + " (\(name))"
+                return L10n.s("Die Firewall hat ein Netz nicht geliefert.") + " (\(name))"
             case .invalidStaticLease:
-                return String(localized: "Die Firewall hat eine unvollständige Reservierung geliefert.")
+                return L10n.s("Die Firewall hat eine unvollständige Reservierung geliefert.")
             case .missingDynamicRows:
-                return String(localized: "Die Firewall hat keine dynamischen Leases geliefert.")
+                return L10n.s("Die Firewall hat keine dynamischen Leases geliefert.")
             }
         }
         if error is ServiceParserError {
-            return String(localized: "Die Firewall hat keine Dienstliste geliefert.")
+            return L10n.s("Die Firewall hat keine Dienstliste geliefert.")
         }
         if let error = error as? SystemLogError {
             switch error {
             case .invalidLogName:
-                return String(localized: "Der Protokollname ist ungültig.")
+                return L10n.s("Der Protokollname ist ungültig.")
             case .invalidJSON, .missingRows:
-                return String(localized: "Dieses Protokoll kann auf der Firewall nicht gelesen werden.")
+                return L10n.s("Dieses Protokoll kann auf der Firewall nicht gelesen werden.")
             }
         }
         if let error = error as? ApplianceWriteError {
             switch error {
             case .rejected(let detail):
-                return String(localized: "Die Firewall hat die Änderung abgelehnt.") + " (\(detail))"
+                return L10n.s("Die Firewall hat die Änderung abgelehnt.") + " (\(detail))"
             case .uncertain(let detail):
-                return String(localized: "Unklar, ob die Änderung gespeichert wurde. Leases aktualisieren.") + " (\(detail))"
+                return L10n.s("Unklar, ob die Änderung gespeichert wurde. Leases aktualisieren.") + " (\(detail))"
             }
+        }
+        if error is UpdatesParserError {
+            return L10n.s("Die Firewall hat ungültige Updatedaten geliefert.")
         }
         if let error = error as? ReservationBatchError {
             return Self.batchMessage(for: error)
@@ -659,34 +673,34 @@ final class AppModel {
         if let error = error as? InventoryCSVError {
             switch error {
             case .missingColumn(let column):
-                return String(localized: "In der CSV-Datei fehlt eine Spalte.") + " (\(column))"
+                return L10n.s("In der CSV-Datei fehlt eine Spalte.") + " (\(column))"
             }
         }
         if let error = error as? ConnectionOriginError {
             switch error {
             case .invalidAddress:
-                return String(localized: "Bitte eine gültige Firewall-Adresse eingeben, zum Beispiel https://firewall.schule.de.")
+                return L10n.s("Bitte eine gültige Firewall-Adresse eingeben, zum Beispiel https://firewall.schule.de.")
             case .httpsRequired:
-                return String(localized: "Die Adresse muss mit https:// beginnen.")
+                return L10n.s("Die Adresse muss mit https:// beginnen.")
             case .originOnly:
-                return String(localized: "Nur die Adresse der Firewall eingeben, ohne Pfad, Abfrage oder Zugangsdaten.")
+                return L10n.s("Nur die Adresse der Firewall eingeben, ohne Pfad, Abfrage oder Zugangsdaten.")
             }
         }
         if error is SecureStore.StoreError {
-            return String(localized: "Der Zugriff auf den Schlüsselbund ist fehlgeschlagen.")
+            return L10n.s("Der Zugriff auf den Schlüsselbund ist fehlgeschlagen.")
         }
         if let error = error as? URLError {
             switch error.code {
             case .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .timedOut,
                  .networkConnectionLost, .dnsLookupFailed:
-                return String(localized: "Die Firewall ist nicht erreichbar. Adresse und Netzwerk prüfen.")
+                return L10n.s("Die Firewall ist nicht erreichbar. Adresse und Netzwerk prüfen.")
             case .serverCertificateUntrusted, .secureConnectionFailed:
-                return String(localized: "Das Zertifikat der Firewall ist nicht vertraut.")
+                return L10n.s("Das Zertifikat der Firewall ist nicht vertraut.")
             default:
-                return String(localized: "Die Verbindung ist fehlgeschlagen.")
+                return L10n.s("Die Verbindung ist fehlgeschlagen.")
             }
         }
-        return String(localized: "Die Verbindung ist fehlgeschlagen.")
+        return L10n.s("Die Verbindung ist fehlgeschlagen.")
     }
 }
 
@@ -696,8 +710,7 @@ extension AppModel {
     func enterDemoMode() {
         autoRefreshTask?.cancel()
         autoRefreshTask = nil
-        firewall.stop()
-        firewall.clear()
+        firewall.reset()
         connection = nil
         attemptPassword = nil
         password = ""

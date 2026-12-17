@@ -33,7 +33,8 @@ struct NetworkActivityView: View {
             if isDemo && firewall.events.isEmpty {
                 firewall.loadDemo()
             }
-            if model.connection != nil, !firewall.isRunning, firewall.status == .idle {
+            if model.connection != nil, !firewall.isRunning,
+               firewall.status == .idle || firewall.status == .stopped {
                 if let api = model.connection?.api {
                     firewall.start(api: api)
                 }
@@ -83,7 +84,7 @@ struct NetworkActivityView: View {
             if isDemo {
                 Text("Im Demo-Modus werden lokale Beispieldaten ausgewertet, ohne Verbindung zur Firewall.")
             } else {
-                Text(verbatim: "\(String(localized: "Ausgewertete Ereignisse")): \(report.observedEvents) · \(String(localized: "Neueste zuerst im Firewall-Log"))")
+                Text(verbatim: "\(L10n.s("Ausgewertete Ereignisse")): \(report.observedEvents) · \(L10n.s("Neueste zuerst im Firewall-Log"))")
             }
         }
     }
@@ -94,7 +95,7 @@ struct NetworkActivityView: View {
         if let topUnknown, topUnknown.blocked >= 5 {
             Section {
                 Label {
-                    Text(verbatim: "\(String(localized: "Unbekannte private Adresse")) \(topUnknown.ip) \(String(localized: "erschien in")) \(topUnknown.blocked) \(String(localized: "blockierten Ereignissen."))")
+                    Text(verbatim: "\(L10n.s("Unbekannte private Adresse")) \(topUnknown.ip) \(L10n.s("erschien in")) \(topUnknown.blocked) \(L10n.s("blockierten Ereignissen."))")
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill")
                 }
@@ -103,7 +104,7 @@ struct NetworkActivityView: View {
             }
         }
         Section {
-            Text(verbatim: "\(report.inactiveStaticCount) \(String(localized: "statische Geräte ohne beobachtete Firewall-Aktivität"))")
+            Text(verbatim: "\(report.inactiveStaticCount) \(L10n.s("statische Geräte ohne beobachtete Firewall-Aktivität"))")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -118,12 +119,12 @@ struct NetworkActivityView: View {
                             .font(.subheadline.weight(.medium))
                         Spacer()
                         if segment.blocks > 0 {
-                            Text(verbatim: "\(segment.blocks) \(String(localized: "blockiert"))")
+                            Text(verbatim: "\(segment.blocks) \(L10n.s("blockiert"))")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.red)
                         }
                     }
-                    Text(verbatim: "\(segment.active) \(String(localized: "von")) \(segment.known) \(String(localized: "aktiv")) · \(String(localized: "Risiko")) ⌀ \(segment.averageRisk)")
+                    Text(verbatim: "\(segment.active) \(L10n.s("von")) \(segment.known) \(L10n.s("aktiv")) · \(L10n.s("Risiko")) ⌀ \(segment.averageRisk)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -145,7 +146,7 @@ struct NetworkActivityView: View {
                 }
             }
         } header: {
-            Text(verbatim: "\(String(localized: "Geräte nach Risiko")) (\(report.activeDevices.count))")
+            Text(verbatim: "\(L10n.s("Geräte nach Risiko")) (\(report.activeDevices.count))")
         }
     }
 
@@ -165,7 +166,7 @@ struct NetworkActivityView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
-                    Text(verbatim: "\(String(localized: "Risiko")) \(device.risk)")
+                    Text(verbatim: "\(L10n.s("Risiko")) \(device.risk)")
                         .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -180,10 +181,10 @@ struct NetworkActivityView: View {
 
             if isExpanded {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: "\(String(localized: "Segment:")) \(segmentTitle(report.segments[device.segment])) · \(device.mac.isEmpty ? "–" : device.mac) · \(confidenceLabel(device.confidence))")
-                    Text(verbatim: "\(device.passed) \(String(localized: "durchgelassen")) · \(device.blocked) \(String(localized: "blockiert")) · \(String(localized: "zuletzt")) \(device.lastSeen)")
+                    Text(verbatim: "\(L10n.s("Segment:")) \(segmentTitle(report.segments[device.segment])) · \(device.mac.isEmpty ? "–" : device.mac) · \(confidenceLabel(device.confidence))")
+                    Text(verbatim: "\(device.passed) \(L10n.s("durchgelassen")) · \(device.blocked) \(L10n.s("blockiert")) · \(L10n.s("zuletzt")) \(device.lastSeen)")
                     if !device.blockedDestinations.isEmpty {
-                        Text(String(localized: "Blockierte Ziele") + ":")
+                        Text(L10n.s("Blockierte Ziele") + ":")
                             .fontWeight(.medium)
                         let peers = device.blockedDestinations.sorted {
                             $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value
@@ -192,7 +193,7 @@ struct NetworkActivityView: View {
                             Text(verbatim: "• \(peer.key) · \(peer.value)×")
                         }
                     }
-                    Text(verbatim: "\(String(localized: "Firewall-Belege:")) \(device.blocked) × 6 \(String(localized: "Punkte"))")
+                    Text(verbatim: "\(L10n.s("Firewall-Belege:")) \(device.blocked) × 6 \(L10n.s("Punkte"))")
                         .foregroundStyle(.secondary)
                 }
                 .font(.caption)
@@ -212,7 +213,7 @@ struct NetworkActivityView: View {
                         Text(address.ip.description)
                             .font(.caption.monospaced())
                         Spacer()
-                        Text(verbatim: "\(address.passed) \(String(localized: "durchgelassen")) · \(address.blocked) \(String(localized: "blockiert"))")
+                        Text(verbatim: "\(address.passed) \(L10n.s("durchgelassen")) · \(address.blocked) \(L10n.s("blockiert"))")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -224,14 +225,14 @@ struct NetworkActivityView: View {
     // MARK: - Text
 
     private var statusText: String {
-        if isDemo { return String(localized: "Demo-Daten") }
+        if isDemo { return L10n.s("Demo-Daten") }
         switch firewall.status {
-        case .idle: return String(localized: "Noch nicht gestartet.")
-        case .connecting: return String(localized: "Verbindung wird hergestellt…")
-        case .streaming: return String(localized: "Live")
-        case .retrying(let seconds, _): return String(localized: "Neuer Versuch in") + " \(seconds) s"
-        case .stale: return String(localized: "Keine neuen Ereignisse, Verbindung wird erneuert…")
-        case .stopped: return String(localized: "Gestoppt")
+        case .idle: return L10n.s("Noch nicht gestartet.")
+        case .connecting: return L10n.s("Verbindung wird hergestellt…")
+        case .streaming: return L10n.s("Live")
+        case .retrying(let seconds, _): return L10n.s("Neuer Versuch in") + " \(seconds) s"
+        case .stale: return L10n.s("Keine neuen Ereignisse, Verbindung wird erneuert…")
+        case .stopped: return L10n.s("Gestoppt")
         case .failed(let reason): return reason
         }
     }
@@ -247,7 +248,7 @@ struct NetworkActivityView: View {
     }
 
     private func segmentTitle(_ segment: SegmentHealth) -> String {
-        (segment.isStatic ? String(localized: "Statisch") : String(localized: "Dynamisch"))
+        (segment.isStatic ? L10n.s("Statisch") : L10n.s("Dynamisch"))
             + " " + segment.network
     }
 
@@ -259,9 +260,9 @@ struct NetworkActivityView: View {
 
     private func confidenceLabel(_ confidence: IdentityConfidence) -> String {
         switch confidence {
-        case .high: String(localized: "hohe Identitätssicherheit")
-        case .medium: String(localized: "mittlere Identitätssicherheit")
-        case .low: String(localized: "geringe Identitätssicherheit")
+        case .high: L10n.s("hohe Identitätssicherheit")
+        case .medium: L10n.s("mittlere Identitätssicherheit")
+        case .low: L10n.s("geringe Identitätssicherheit")
         }
     }
 

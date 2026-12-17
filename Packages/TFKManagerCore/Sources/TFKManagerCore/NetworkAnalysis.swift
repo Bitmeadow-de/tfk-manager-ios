@@ -139,7 +139,8 @@ public enum NetworkAnalysis {
                 let isUnknownCandidate = !isKnown && ip.isPrivate && lastOctet != 1 && lastOctet != 255
                 if !isKnown && !isUnknownCandidate { continue }
 
-                switch event.action {
+                let action = event.action.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                switch action {
                 case "pass":
                     if isKnown {
                         devices[ip]?.passed += 1

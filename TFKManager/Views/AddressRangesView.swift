@@ -92,7 +92,7 @@ struct AddressRangesView: View {
                 continue
             }
             guard let range = AddressRange(start: draft.start, end: draft.end) else {
-                errorMessage = String(localized: "Der Adressbereich ist ungültig. Erste Adresse, letzte Adresse und Reihenfolge prüfen.")
+                errorMessage = L10n.s("Der Adressbereich ist ungültig. Erste Adresse, letzte Adresse und Reihenfolge prüfen.")
                     + " (\(network.rawValue))"
                 return
             }

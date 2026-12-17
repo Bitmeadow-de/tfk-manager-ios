@@ -25,7 +25,7 @@ struct LeaseRow: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            Text(lease.kind == .staticReservation ? String(localized: "Statisch") : String(localized: "Dynamisch"))
+            Text(lease.kind == .staticReservation ? L10n.s("Statisch") : L10n.s("Dynamisch"))
                 .font(.caption2.weight(.semibold))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)

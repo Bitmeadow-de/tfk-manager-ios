@@ -10,9 +10,9 @@ enum LeaseKindFilter: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .all: String(localized: "Alle")
-        case .staticReservation: String(localized: "Statisch")
-        case .dynamic: String(localized: "Dynamisch")
+        case .all: L10n.s("Alle")
+        case .staticReservation: L10n.s("Statisch")
+        case .dynamic: L10n.s("Dynamisch")
         }
     }
 
@@ -165,22 +165,22 @@ struct LeasesView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(network.rawValue)
                 Spacer()
-                Text(verbatim: "\(leases.count) \(String(localized: "Einträge"))")
+                Text(verbatim: "\(leases.count) \(L10n.s("Einträge"))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         } footer: {
             if !leases.isEmpty, leases.count != totalInNetwork {
-                Text(verbatim: "\(leases.count) \(String(localized: "von")) \(totalInNetwork)")
+                Text(verbatim: "\(leases.count) \(L10n.s("von")) \(totalInNetwork)")
             }
         }
     }
 
     private var emptyMessage: String {
         if isSearching || kindFilter != .all {
-            return String(localized: "Keine Geräte passen zu Suche oder Filter.")
+            return L10n.s("Keine Geräte passen zu Suche oder Filter.")
         }
-        return String(localized: "Keine Geräte in diesem Netz.")
+        return L10n.s("Keine Geräte in diesem Netz.")
     }
 
     @ViewBuilder
@@ -204,17 +204,17 @@ struct LeasesView: View {
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                Text(verbatim: "\(String(localized: "Statisch")) \(usage.statics) · \(String(localized: "Dynamisch")) \(usage.dynamic) · \(String(localized: "Frei")) \(usage.free)")
+                Text(verbatim: "\(L10n.s("Statisch")) \(usage.statics) · \(L10n.s("Dynamisch")) \(usage.dynamic) · \(L10n.s("Frei")) \(usage.free)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if let peak = model.peak(for: network), peak.used > 0 {
-                    Text(verbatim: "\(String(localized: "Höchststand")): \(peak.used) · \(peak.at.formatted(date: .abbreviated, time: .shortened))")
+                    Text(verbatim: "\(L10n.s("Höchststand")): \(peak.used) · \(peak.at.formatted(date: .abbreviated, time: .shortened))")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
                 if usage.clashes > 0 {
                     Label {
-                        Text(verbatim: "\(String(localized: "Reservierungskonflikte")): \(usage.clashes)")
+                        Text(verbatim: "\(L10n.s("Reservierungskonflikte")): \(usage.clashes)")
                     } icon: {
                         Image(systemName: "exclamationmark.triangle.fill")
                     }
@@ -274,7 +274,7 @@ struct LeasesView: View {
                     model.signOut()
                 } label: {
                     Label(
-                        model.isDemo ? String(localized: "Demo beenden") : String(localized: "Abmelden"),
+                        model.isDemo ? L10n.s("Demo beenden") : L10n.s("Abmelden"),
                         systemImage: "rectangle.portrait.and.arrow.right"
                     )
                 }

@@ -153,7 +153,7 @@ struct InventoryView: View {
                 if !summary.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            chip(title: String(localized: "Alle"), count: rows.count, status: nil)
+                            chip(title: L10n.s("Alle"), count: rows.count, status: nil)
                             ForEach(summary, id: \.status) { item in
                                 chip(
                                     title: InventoryStatusStyle.label(item.status),
@@ -170,7 +170,7 @@ struct InventoryView: View {
                         showsIgnored = true
                     } label: {
                         Label {
-                            Text(verbatim: "\(String(localized: "Übersprungene Zeilen")): \(ignored.count)")
+                            Text(verbatim: "\(L10n.s("Übersprungene Zeilen")): \(ignored.count)")
                         } icon: {
                             Image(systemName: "exclamationmark.triangle")
                         }
@@ -283,14 +283,14 @@ struct InventoryView: View {
                 let ignored = model.inventorySource(for: network, role: .incoming)?.ignored ?? []
                 ForEach(Array(ignored.enumerated()), id: \.offset) { _, row in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: "\(String(localized: "Zeile")) \(row.line)")
+                        Text(verbatim: "\(L10n.s("Zeile")) \(row.line)")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         if row.reason.hasPrefix("invalid IP") || row.reason.hasPrefix("invalid MAC") {
                             Text(row.reason)
                                 .font(.footnote)
                         } else if let field = row.reason.components(separatedBy: "missing: ").last {
-                            Text(verbatim: "\(String(localized: "Fehlende Felder")): \(field)")
+                            Text(verbatim: "\(L10n.s("Fehlende Felder")): \(field)")
                                 .font(.footnote)
                         } else {
                             Text(row.reason)
@@ -332,13 +332,13 @@ struct InventoryView: View {
 enum InventoryStatusStyle {
     static func label(_ status: InventoryStatus) -> String {
         switch status {
-        case .incoming: String(localized: "Soll")
-        case .existing: String(localized: "Bestand")
-        case .added: String(localized: "Neu")
-        case .conflict: String(localized: "Konflikt")
-        case .same: String(localized: "Unverändert")
-        case .duplicate: String(localized: "Doppelt")
-        case .missing: String(localized: "Nur im Bestand")
+        case .incoming: L10n.s("Soll")
+        case .existing: L10n.s("Bestand")
+        case .added: L10n.s("Neu")
+        case .conflict: L10n.s("Konflikt")
+        case .same: L10n.s("Unverändert")
+        case .duplicate: L10n.s("Doppelt")
+        case .missing: L10n.s("Nur im Bestand")
         }
     }
 

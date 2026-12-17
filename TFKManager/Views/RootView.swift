@@ -30,6 +30,8 @@ struct RootView: View {
             }
         }
         .environment(model)
+        .environment(\.locale, model.language.locale)
+        .id(model.language)
         .task { applyDebugCategory() }
     }
 

@@ -102,7 +102,7 @@ struct LogReaderView: View {
 
             HStack(spacing: 8) {
                 TextField(
-                    scansAll ? String(localized: "Geladene Zeilen filtern") : String(localized: "Suchbegriff"),
+                    scansAll ? L10n.s("Geladene Zeilen filtern") : L10n.s("Suchbegriff"),
                     text: $search
                 )
                 .textInputAutocapitalization(.never)
@@ -141,7 +141,7 @@ struct LogReaderView: View {
                         .foregroundStyle(.secondary)
                 }
             } else if filteredRows.isEmpty {
-                Text(scansAll && !search.isEmpty ? String(localized: "Keine geladenen Zeilen passen zum Filter.") : String(localized: "Keine Protokolleinträge geladen."))
+                Text(scansAll && !search.isEmpty ? L10n.s("Keine geladenen Zeilen passen zum Filter.") : L10n.s("Keine Protokolleinträge geladen."))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else {
@@ -153,7 +153,7 @@ struct LogReaderView: View {
             Text("Einträge")
         } footer: {
             if scansAll && !search.isEmpty {
-                Text(verbatim: "\(filteredRows.count) \(String(localized: "von")) \(rows.count) \(String(localized: "geladenen Zeilen passen"))")
+                Text(verbatim: "\(filteredRows.count) \(L10n.s("von")) \(rows.count) \(L10n.s("geladenen Zeilen passen"))")
             }
         }
     }
@@ -219,7 +219,7 @@ struct LogReaderView: View {
             return
         }
         guard let api = model.connection?.api else {
-            statusMessage = String(localized: "Zum Lesen der Protokolle ist eine direkte Verbindung zur Firewall nötig.")
+            statusMessage = L10n.s("Zum Lesen der Protokolle ist eine direkte Verbindung zur Firewall nötig.")
             return
         }
         guard !isLoading else { return }
@@ -257,7 +257,7 @@ struct LogReaderView: View {
     }
 
     private func severityLabel(_ value: String) -> String {
-        guard value != "any" else { return String(localized: "Beliebig") }
+        guard value != "any" else { return L10n.s("Beliebig") }
         return value
     }
 

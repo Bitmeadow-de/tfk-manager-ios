@@ -64,12 +64,12 @@ struct HistoryView: View {
 
     private func color(for line: String) -> Color {
         if line.hasPrefix("OK") || line.hasPrefix("Probelauf") { return .secondary }
-        if line.hasPrefix(String(localized: "Abgelehnt"))
-            || line.hasPrefix(String(localized: "Unbestätigt"))
-            || line.hasPrefix(String(localized: "Vorprüfung gestoppt")) {
+        if line.hasPrefix(L10n.s("Abgelehnt"))
+            || line.hasPrefix(L10n.s("Unbestätigt"))
+            || line.hasPrefix(L10n.s("Vorprüfung gestoppt")) {
             return .red
         }
-        if line.hasPrefix(String(localized: "Abgebrochen")) { return .orange }
+        if line.hasPrefix(L10n.s("Abgebrochen")) { return .orange }
         return .primary
     }
 }

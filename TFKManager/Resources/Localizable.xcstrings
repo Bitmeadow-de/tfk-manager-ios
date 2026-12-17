@@ -381,7 +381,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update"
+            "value": "Refresh"
           }
         }
       }
@@ -2097,7 +2097,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Streaming"
+            "value": "Live"
           }
         }
       }
@@ -2647,7 +2647,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evaluated events"
+            "value": "Analysed events"
           }
         }
       }
@@ -3594,6 +3594,127 @@
           "stringUnit": {
             "state": "translated",
             "value": "Demo mode – local sample data, no connection to an appliance."
+          }
+        }
+      }
+    },
+    "Abgebrochen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled"
+          }
+        }
+      }
+    },
+    "Für das Live-Log ist eine direkte Verbindung zur Firewall nötig.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The live log requires a direct connection to the appliance."
+          }
+        }
+      }
+    },
+    "Verbindung": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection"
+          }
+        }
+      }
+    },
+    "TFK Manager": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TFK Manager"
+          }
+        }
+      }
+    },
+    "Die Firewall hat ungültige Updatedaten geliefert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The appliance returned invalid update data."
+          }
+        }
+      }
+    },
+    "Sprache": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language"
+          }
+        }
+      }
+    },
+    "Systemsprache": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System language"
+          }
+        }
+      }
+    },
+    "Die Sprache wird sofort für die gesamte App übernommen. „Systemsprache“ folgt der iOS-Einstellung.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The language is applied to the whole app immediately. “System language” follows the iOS setting."
+          }
+        }
+      }
+    },
+    "12 Tage, 3 Stunden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12 days, 3 hours"
+          }
+        }
+      }
+    },
+    "Portweiterleitung": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Port forward"
+          }
+        }
+      }
+    },
+    "Blockierliste": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocklist"
           }
         }
       }

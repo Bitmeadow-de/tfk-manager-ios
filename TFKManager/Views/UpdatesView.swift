@@ -130,7 +130,7 @@ struct UpdatesView: View {
             Text("Pakete")
         } footer: {
             if !changes.isEmpty {
-                Text(verbatim: "\(changes.count) \(String(localized: "Einträge"))")
+                Text(verbatim: "\(changes.count) \(L10n.s("Einträge"))")
             }
         }
     }
@@ -144,7 +144,7 @@ struct UpdatesView: View {
             } else {
                 ForEach(configChanges) { change in
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(change.detail.isEmpty ? String(localized: "Ohne Beschreibung") : change.detail)
+                        Text(change.detail.isEmpty ? L10n.s("Ohne Beschreibung") : change.detail)
                             .font(.footnote)
                         Text(verbatim: "\(change.user) · \(change.time)")
                             .font(.caption2)
@@ -157,7 +157,7 @@ struct UpdatesView: View {
             Text("Konfigurationsänderungen")
         } footer: {
             if !configChanges.isEmpty {
-                Text(verbatim: "\(configChanges.count) \(String(localized: "Einträge"))")
+                Text(verbatim: "\(configChanges.count) \(L10n.s("Einträge"))")
             }
         }
     }
@@ -189,18 +189,18 @@ struct UpdatesView: View {
 
     private func productLabel(_ kind: ProductFact.Kind) -> String {
         switch kind {
-        case .version: String(localized: "Version")
-        case .uptime: String(localized: "Laufzeit")
-        case .lastConfigChange: String(localized: "Letzte Konfigurationsänderung")
+        case .version: L10n.s("Version")
+        case .uptime: L10n.s("Laufzeit")
+        case .lastConfigChange: L10n.s("Letzte Konfigurationsänderung")
         }
     }
 
     private func kindLabel(_ kind: PackageChange.Kind) -> String {
         switch kind {
-        case .upgraded: String(localized: "Aktualisiert")
-        case .downgraded: String(localized: "Herabgestuft")
-        case .installed: String(localized: "Installiert")
-        case .removed: String(localized: "Entfernt")
+        case .upgraded: L10n.s("Aktualisiert")
+        case .downgraded: L10n.s("Herabgestuft")
+        case .installed: L10n.s("Installiert")
+        case .removed: L10n.s("Entfernt")
         }
     }
 
@@ -217,8 +217,8 @@ struct UpdatesView: View {
         product = [
             ProductFact(kind: .version, value: "OPNsense 24.7.12 (Demo)"),
             ProductFact(kind: .version, value: "FreeBSD 14.1-RELEASE (Demo)"),
-            ProductFact(kind: .uptime, value: "12 Tage, 3 Stunden"),
-            ProductFact(kind: .lastConfigChange, value: "16.12.2026, 11:42")
+            ProductFact(kind: .uptime, value: L10n.s("12 Tage, 3 Stunden")),
+            ProductFact(kind: .lastConfigChange, value: "2026-12-16 11:42")
         ]
         changes = [
             PackageChange(time: "2026-12-16T08:15:00+01:00", package: "os-tfk-dhcp", kind: .upgraded, from: "1.0.2", to: "1.0.4"),
@@ -245,7 +245,7 @@ struct UpdatesView: View {
             let time = try await api.loadSystemTime()
             newProduct = try UpdatesParser.productFacts(infoData: info, timeData: time)
         } catch {
-            newErrors.append(String(localized: "Version nicht lesbar: ") + AppModel.message(for: error))
+            newErrors.append(L10n.s("Version nicht lesbar: ") + AppModel.message(for: error))
         }
 
         var newChanges: [PackageChange]?
@@ -259,7 +259,7 @@ struct UpdatesView: View {
             }
             newChanges = UpdatesParser.packageChanges(batches: batches)
         } catch {
-            newErrors.append(String(localized: "Paketprotokoll nicht lesbar: ") + AppModel.message(for: error))
+            newErrors.append(L10n.s("Paketprotokoll nicht lesbar: ") + AppModel.message(for: error))
         }
 
         var newConfig: [ConfigChange]?
@@ -269,7 +269,7 @@ struct UpdatesView: View {
             )
             newConfig = UpdatesParser.configChanges(entries: reply.entries)
         } catch {
-            newErrors.append(String(localized: "Konfigurationsverlauf nicht lesbar: ") + AppModel.message(for: error))
+            newErrors.append(L10n.s("Konfigurationsverlauf nicht lesbar: ") + AppModel.message(for: error))
         }
 
         if let newProduct { product = newProduct }

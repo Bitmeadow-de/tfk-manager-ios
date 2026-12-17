@@ -39,7 +39,7 @@ struct InventoryDetailView: View {
         NavigationStack {
             List {
                 Section {
-                    LabeledContent("Name", value: row.entry.name.isEmpty ? String(localized: "Ohne Namen") : row.entry.name)
+                    LabeledContent("Name", value: row.entry.name.isEmpty ? L10n.s("Ohne Namen") : row.entry.name)
                     LabeledContent("IP", value: row.entry.ip)
                     LabeledContent("MAC", value: row.entry.mac)
                     LabeledContent("Status", value: InventoryStatusStyle.label(row.status))
@@ -51,7 +51,7 @@ struct InventoryDetailView: View {
                     Section("Vorhandene Reservierung") {
                         ForEach(Array(row.existing.enumerated()), id: \.offset) { _, existing in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(existing.name.isEmpty ? String(localized: "Ohne Namen") : existing.name)
+                                Text(existing.name.isEmpty ? L10n.s("Ohne Namen") : existing.name)
                                 Text(verbatim: "\(existing.ip) · \(existing.mac)")
                                     .font(.caption)
                                     .monospacedDigit()
@@ -73,13 +73,13 @@ struct InventoryDetailView: View {
 
     private var explanation: String {
         switch row.status {
-        case .added: String(localized: "Steht in der Soll-Liste, ist auf der Firewall aber noch nicht vorhanden.")
-        case .conflict: String(localized: "Name, IP oder MAC weichen von der vorhandenen Reservierung ab.")
-        case .same: String(localized: "Soll und Bestand stimmen überein.")
-        case .duplicate: String(localized: "Diese Kombination aus Name, IP oder MAC kommt in der Soll-Liste mehrfach vor.")
-        case .missing: String(localized: "Ist auf der Firewall vorhanden, fehlt aber in der Soll-Liste.")
-        case .incoming: String(localized: "Eintrag aus der Soll-Liste. Es ist kein Bestand geladen.")
-        case .existing: String(localized: "Eintrag aus dem Bestand. Es ist keine Soll-Liste geladen.")
+        case .added: L10n.s("Steht in der Soll-Liste, ist auf der Firewall aber noch nicht vorhanden.")
+        case .conflict: L10n.s("Name, IP oder MAC weichen von der vorhandenen Reservierung ab.")
+        case .same: L10n.s("Soll und Bestand stimmen überein.")
+        case .duplicate: L10n.s("Diese Kombination aus Name, IP oder MAC kommt in der Soll-Liste mehrfach vor.")
+        case .missing: L10n.s("Ist auf der Firewall vorhanden, fehlt aber in der Soll-Liste.")
+        case .incoming: L10n.s("Eintrag aus der Soll-Liste. Es ist kein Bestand geladen.")
+        case .existing: L10n.s("Eintrag aus dem Bestand. Es ist keine Soll-Liste geladen.")
         }
     }
 }

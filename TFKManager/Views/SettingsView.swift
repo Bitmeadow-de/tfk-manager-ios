@@ -35,6 +35,21 @@ struct SettingsView: View {
             }
 
             Section {
+                Picker("Sprache", selection: Binding(
+                    get: { model.language },
+                    set: { model.language = $0 }
+                )) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(language.title).tag(language)
+                    }
+                }
+            } header: {
+                Text("Sprache")
+            } footer: {
+                Text("Die Sprache wird sofort für die gesamte App übernommen. „Systemsprache“ folgt der iOS-Einstellung.")
+            }
+
+            Section {
                 Toggle("Leases automatisch aktualisieren", isOn: Binding(
                     get: { model.autoRefreshLeases },
                     set: { model.autoRefreshLeases = $0 }
@@ -123,17 +138,17 @@ struct SettingsView: View {
         do {
             guard let account = try CredentialStore.apiAccount(
                 origin: origin,
-                prompt: String(localized: "API-Zugang entsperren.")
+                prompt: L10n.s("API-Zugang entsperren.")
             ) else {
-                message = String(localized: "Kein API-Account gespeichert.")
+                message = L10n.s("Kein API-Account gespeichert.")
                 return
             }
             apiUser = account.username
             apiKey = account.key
             apiSecret = account.secret
-            message = String(localized: "Gespeicherter API-Account geladen.")
+            message = L10n.s("Gespeicherter API-Account geladen.")
         } catch is CancellationError {
-            message = String(localized: "Abgebrochen.")
+            message = L10n.s("Abgebrochen.")
         } catch {
             message = AppModel.message(for: error)
         }
@@ -149,11 +164,11 @@ struct SettingsView: View {
             apiKey = account.key
             apiSecret = account.secret
             try CredentialStore.storeAPIAccount(account, origin: origin)
-            message = String(localized: "API-Account von der Firewall geladen und gespeichert.")
+            message = L10n.s("API-Account von der Firewall geladen und gespeichert.")
         } catch is CancellationError {
-            message = String(localized: "Abgebrochen.")
+            message = L10n.s("Abgebrochen.")
         } catch ApplianceAPIError.invalidResponse {
-            message = String(localized: "Die Firewall hat keine API-Zugangsdaten geliefert.")
+            message = L10n.s("Die Firewall hat keine API-Zugangsdaten geliefert.")
         } catch {
             message = AppModel.message(for: error)
         }
@@ -166,7 +181,7 @@ struct SettingsView: View {
             secret: apiSecret.trimmingCharacters(in: .whitespacesAndNewlines)
         )
         guard account.isUsable else {
-            message = String(localized: "API-Schlüssel und API-Geheimnis dürfen nicht leer sein.")
+            message = L10n.s("API-Schlüssel und API-Geheimnis dürfen nicht leer sein.")
             return
         }
         do {
@@ -174,7 +189,7 @@ struct SettingsView: View {
             apiUser = account.username
             apiKey = account.key
             apiSecret = account.secret
-            message = String(localized: "API-Account gespeichert.")
+            message = L10n.s("API-Account gespeichert.")
         } catch {
             message = AppModel.message(for: error)
         }
@@ -186,7 +201,7 @@ struct SettingsView: View {
             apiUser = ""
             apiKey = ""
             apiSecret = ""
-            message = String(localized: "API-Account entfernt.")
+            message = L10n.s("API-Account entfernt.")
         } catch {
             message = AppModel.message(for: error)
         }

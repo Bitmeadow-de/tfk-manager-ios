@@ -74,25 +74,25 @@ struct ConversionView: View {
                         }
                         if let owner = review.ipOwner {
                             conflictRow(
-                                title: String(localized: "IP bereits vergeben"),
+                                title: L10n.s("IP bereits vergeben"),
                                 owner: owner,
-                                suggestion: review.freeIP.map { String(localized: "Freie IP übernehmen: ") + $0.description }
+                                suggestion: review.freeIP.map { L10n.s("Freie IP übernehmen: ") + $0.description }
                             ) {
                                 if let free = review.freeIP { ip = free.description }
                             }
                         }
                         if let owner = review.nameOwner {
                             conflictRow(
-                                title: String(localized: "Name bereits vergeben"),
+                                title: L10n.s("Name bereits vergeben"),
                                 owner: owner,
-                                suggestion: review.freeName.map { String(localized: "Vorschlag übernehmen: ") + $0 }
+                                suggestion: review.freeName.map { L10n.s("Vorschlag übernehmen: ") + $0 }
                             ) {
                                 if let free = review.freeName { name = free }
                             }
                         }
                         if let owner = review.macOwner {
                             conflictRow(
-                                title: String(localized: "MAC gehört zu einem anderen Gerät"),
+                                title: L10n.s("MAC gehört zu einem anderen Gerät"),
                                 owner: owner,
                                 suggestion: nil,
                                 adopt: nil
@@ -131,14 +131,14 @@ struct ConversionView: View {
                     Button("Abbrechen") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(model.isWriting ? String(localized: "Wird gespeichert…") : String(localized: "Anlegen")) {
+                    Button(model.isWriting ? L10n.s("Wird gespeichert…") : L10n.s("Anlegen")) {
                         confirmsWrite = true
                     }
                     .disabled(!canSave)
                 }
             }
             .confirmationDialog(
-                String(localized: "Reservierung auf der Firewall anlegen?"),
+                L10n.s("Reservierung auf der Firewall anlegen?"),
                 isPresented: $confirmsWrite,
                 titleVisibility: .visible
             ) {
@@ -172,7 +172,7 @@ struct ConversionView: View {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                    Text(verbatim: "\(owner.hostname.isEmpty ? String(localized: "Ohne Namen") : owner.hostname) · \(owner.ip) · \(owner.mac)")
+                    Text(verbatim: "\(owner.hostname.isEmpty ? L10n.s("Ohne Namen") : owner.hostname) · \(owner.ip) · \(owner.mac)")
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)

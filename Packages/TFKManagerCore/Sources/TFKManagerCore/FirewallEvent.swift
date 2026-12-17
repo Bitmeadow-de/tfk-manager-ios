@@ -66,7 +66,7 @@ public enum FirewallEventParser {
         if !destinationPort.isEmpty { destination += ":" + destinationPort }
         return FirewallEvent(
             timestamp: text(object["__timestamp__"]),
-            action: text(object["action"]),
+            action: text(object["action"]).trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
             direction: text(object["dir"]),
             interface: text(object["interface"]),
             protocolName: text(object["protoname"]),

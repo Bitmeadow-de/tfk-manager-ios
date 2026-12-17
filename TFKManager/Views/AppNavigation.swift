@@ -16,15 +16,15 @@ enum AppCategory: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .inventorySync: String(localized: "Inventarabgleich")
-        case .liveLeases: String(localized: "Aktuelle Leases")
-        case .firewallLog: String(localized: "Firewall-Log")
-        case .services: String(localized: "Dienste")
-        case .systemLog: String(localized: "Systemlog")
-        case .updates: String(localized: "Updates")
-        case .networkActivity: String(localized: "Netzwerkaktivität")
-        case .runHistory: String(localized: "Verlauf")
-        case .settings: String(localized: "Einstellungen")
+        case .inventorySync: L10n.s("Inventarabgleich")
+        case .liveLeases: L10n.s("Aktuelle Leases")
+        case .firewallLog: L10n.s("Firewall-Log")
+        case .services: L10n.s("Dienste")
+        case .systemLog: L10n.s("Systemlog")
+        case .updates: L10n.s("Updates")
+        case .networkActivity: L10n.s("Netzwerkaktivität")
+        case .runHistory: L10n.s("Verlauf")
+        case .settings: L10n.s("Einstellungen")
         }
     }
 

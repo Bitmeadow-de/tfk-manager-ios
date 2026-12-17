@@ -80,8 +80,8 @@ final class FirewallLogModel {
             ("12:02:11", "pass", "in", "lan", "tcp", "10.20.0.112:51234", "1.1.1.1:443", "LAN net", "42"),
             ("12:02:09", "block", "in", "lan", "udp", "10.20.0.121:5353", "224.0.0.251:5353", "LAN net", "7"),
             ("12:02:05", "pass", "out", "opt4", "tcp", "10.30.0.141:49812", "142.250.185.78:443", "BYOD net", "118"),
-            ("12:02:01", "rdr", "in", "lan", "tcp", "10.20.0.5:80", "10.20.0.1:8080", "Portweiterleitung", "2"),
-            ("12:01:58", "block", "in", "opt4", "tcp", "10.30.0.99:22", "10.20.0.1:22", "Blockierliste", "1")
+            ("12:02:01", "rdr", "in", "lan", "tcp", "10.20.0.5:80", "10.20.0.1:8080", L10n.s("Portweiterleitung"), "2"),
+            ("12:01:58", "block", "in", "opt4", "tcp", "10.30.0.99:22", "10.20.0.1:22", L10n.s("Blockierliste"), "1")
         ]
         let today = ISO8601DateFormatter().string(from: Date()).prefix(10)
         events = samples.enumerated().map { index, row in
@@ -126,11 +126,11 @@ final class FirewallLogModel {
                             await self?.append(event, token: token)
                         }
                     )
-                    return .ended(String(localized: "Die Firewall hat den Stream beendet."))
+                    return .ended(L10n.s("Die Firewall hat den Stream beendet."))
                 } catch is CancellationError {
                     return .cancelled
                 } catch let error as FirewallStreamError where error == .closed {
-                    return .ended(String(localized: "Die Firewall hat den Stream beendet."))
+                    return .ended(L10n.s("Die Firewall hat den Stream beendet."))
                 } catch {
                     return .ended(FirewallLogModel.describe(error))
                 }
@@ -156,7 +156,7 @@ final class FirewallLogModel {
             let reason: String
             switch outcome {
             case .cancelled:
-                reason = String(localized: "Keine neuen Ereignisse.")
+                reason = L10n.s("Keine neuen Ereignisse.")
             case .ended(let text):
                 reason = text
             }
@@ -194,41 +194,41 @@ final class FirewallLogModel {
         if let error = error as? FirewallStreamError {
             switch error {
             case .expired:
-                return String(localized: "Die Sitzung ist abgelaufen.")
+                return L10n.s("Die Sitzung ist abgelaufen.")
             case .httpStatus(let status):
-                return String(localized: "Die Firewall hat einen HTTP-Fehler gemeldet.") + " (HTTP \(status))"
+                return L10n.s("Die Firewall hat einen HTTP-Fehler gemeldet.") + " (HTTP \(status))"
             case .lineTooLong:
-                return String(localized: "Ein Ereignis war zu groß für die Anzeige.")
+                return L10n.s("Ein Ereignis war zu groß für die Anzeige.")
             case .unreadableResponse:
-                return String(localized: "Die Firewall hat unerwartet geantwortet.")
+                return L10n.s("Die Firewall hat unerwartet geantwortet.")
             case .closed:
-                return String(localized: "Die Firewall hat den Stream beendet.")
+                return L10n.s("Die Firewall hat den Stream beendet.")
             }
         }
         if let error = error as? ApplianceAPIError {
             switch error {
             case .certificateNeedsApproval:
-                return String(localized: "Das Zertifikat der Firewall ist nicht vertraut.")
+                return L10n.s("Das Zertifikat der Firewall ist nicht vertraut.")
             case .sessionExpired:
-                return String(localized: "Sitzung abgelaufen. Bitte erneut anmelden.")
+                return L10n.s("Sitzung abgelaufen. Bitte erneut anmelden.")
             case .httpStatus(let status):
-                return String(localized: "Die Firewall hat einen HTTP-Fehler gemeldet.") + " (HTTP \(status))"
+                return L10n.s("Die Firewall hat einen HTTP-Fehler gemeldet.") + " (HTTP \(status))"
             default:
-                return String(localized: "Die Firewall hat unerwartet geantwortet.")
+                return L10n.s("Die Firewall hat unerwartet geantwortet.")
             }
         }
         if let error = error as? URLError {
             switch error.code {
             case .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .timedOut,
                  .networkConnectionLost, .dnsLookupFailed:
-                return String(localized: "Die Firewall ist nicht erreichbar. Adresse und Netzwerk prüfen.")
+                return L10n.s("Die Firewall ist nicht erreichbar. Adresse und Netzwerk prüfen.")
             case .serverCertificateUntrusted, .secureConnectionFailed:
-                return String(localized: "Das Zertifikat der Firewall ist nicht vertraut.")
+                return L10n.s("Das Zertifikat der Firewall ist nicht vertraut.")
             default:
-                return String(localized: "Die Verbindung ist fehlgeschlagen.")
+                return L10n.s("Die Verbindung ist fehlgeschlagen.")
             }
         }
-        return String(localized: "Die Verbindung ist fehlgeschlagen.")
+        return L10n.s("Die Verbindung ist fehlgeschlagen.")
     }
 }
 
