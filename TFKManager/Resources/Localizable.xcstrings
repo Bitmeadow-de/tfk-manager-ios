@@ -4533,13 +4533,13 @@
         }
       }
     },
-    "Nur vorhanden": {
+    "Nur in TFK": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Existing only"
+            "value": "Only in TFK"
           }
         }
       }

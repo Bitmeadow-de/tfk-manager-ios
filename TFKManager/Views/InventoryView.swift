@@ -803,7 +803,7 @@ enum RemoteInventoryLabels {
         case "added": L10n.s("Neu")
         case "conflict": L10n.s("Konflikt")
         case "duplicate": L10n.s("Doppelt")
-        case "missing": L10n.s("Nur vorhanden")
+        case "missing": L10n.s("Nur in TFK")
         case "same": L10n.s("Unverändert")
         default: token
         }
@@ -897,7 +897,7 @@ enum InventoryStatusStyle {
         case .conflict: L10n.s("Konflikt")
         case .same: L10n.s("Unverändert")
         case .duplicate: L10n.s("Doppelt")
-        case .missing: L10n.s("Nur vorhanden")
+        case .missing: L10n.s("Nur in TFK")
         }
     }
 
