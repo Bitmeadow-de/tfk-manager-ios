@@ -25,16 +25,31 @@ enum LeaseKindFilter: String, CaseIterable, Identifiable {
     }
 }
 
+private struct ExportedFile: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
 struct LeasesView: View {
     @Environment(AppModel.self) private var model
     @State private var searchText = ""
     @State private var showsRanges = false
     @State private var conversionTarget: Lease?
-    @State private var network: LeaseNetwork = .green
+    @State private var network: String = LeaseNetwork.green.rawValue
     @State private var kindFilter: LeaseKindFilter = .all
+    @State private var exportedFile: ExportedFile?
+    @State private var exportError: String?
+    @State private var isExporting = false
 
     var body: some View {
         List {
+            if let message = exportError {
+                Section {
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
+            }
             if let message = model.errorMessage, model.leases != nil {
                 Section {
                     Label(message, systemImage: "exclamationmark.triangle.fill")
@@ -49,6 +64,13 @@ struct LeasesView: View {
                         .foregroundStyle(.green)
                 }
             }
+            if let message = model.writeError {
+                Section {
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
+            }
             networkSection
         }
         .listStyle(.insetGrouped)
@@ -56,13 +78,14 @@ struct LeasesView: View {
         .searchable(
             text: $searchText,
             placement: .navigationBarDrawer(displayMode: .always),
-            prompt: Text("Name, IP oder MAC")
+            prompt: Text("Name, IP oder MAC suchen")
         )
         .safeAreaInset(edge: .top, spacing: 0) {
             filterBar
         }
         .refreshable { await model.refreshLeases() }
         .task {
+            ensureNetworkSelection()
             if model.leases == nil { await model.refreshLeases() }
             #if DEBUG
             if conversionTarget == nil,
@@ -70,17 +93,53 @@ struct LeasesView: View {
                 conversionTarget = model.leases?.dynamicLeases.first
             }
             if ProcessInfo.processInfo.arguments.contains("-demoBYOD") {
-                network = .byod
+                network = LeaseNetwork.byod.rawValue
             }
             #endif
         }
+        .onChange(of: model.availableNetworks) { _, _ in ensureNetworkSelection() }
+        .onAppear { ensureNetworkSelection() }
         .overlay { overlay }
         .toolbar { toolbar }
         .sheet(isPresented: $showsRanges) {
-            AddressRangesView(ranges: model.ranges)
+            AddressRangesView()
         }
         .sheet(item: $conversionTarget) { lease in
             ConversionView(source: lease)
+        }
+        .sheet(item: $exportedFile) { file in
+            NavigationStack {
+                VStack(spacing: 16) {
+                    Label(file.url.lastPathComponent, systemImage: "tablecells")
+                        .font(.headline)
+                    Text("Auslastungsverlauf exportiert.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    ShareLink(item: file.url) {
+                        Label("CSV exportieren…", systemImage: "square.and.arrow.up")
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Spacer()
+                }
+                .padding()
+                .navigationTitle("Auslastungsverlauf exportieren…")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Schließen") { exportedFile = nil }
+                    }
+                }
+            }
+            .presentationDetents([.medium])
+        }
+    }
+
+    private func ensureNetworkSelection() {
+        let networks = model.availableNetworks
+        if !networks.contains(network) {
+            network = networks.first ?? ""
         }
     }
 
@@ -89,8 +148,8 @@ struct LeasesView: View {
     private var filterBar: some View {
         VStack(spacing: 8) {
             Picker("Netz", selection: $network) {
-                ForEach(LeaseNetwork.allCases) { network in
-                    Text(network.rawValue).tag(network)
+                ForEach(model.availableNetworks, id: \.self) { label in
+                    Text(label).tag(label)
                 }
             }
             .pickerStyle(.segmented)
@@ -112,13 +171,13 @@ struct LeasesView: View {
     }
 
     private var totalInNetwork: Int {
-        model.leases?.all.count { $0.network == network.rawValue } ?? 0
+        model.leases?.all.count { $0.network == network } ?? 0
     }
 
     private var visibleLeases: [Lease] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let matches = (model.leases?.all ?? []).filter { lease in
-            guard lease.network == network.rawValue, kindFilter.matches(lease) else { return false }
+            guard lease.network == network, kindFilter.matches(lease) else { return false }
             guard !query.isEmpty else { return true }
             return lease.hostname.localizedCaseInsensitiveContains(query)
                 || lease.ip.localizedCaseInsensitiveContains(query)
@@ -154,7 +213,7 @@ struct LeasesView: View {
                                 Button {
                                     conversionTarget = lease
                                 } label: {
-                                    Label("Als statisch anlegen", systemImage: "pin")
+                                    Label("In statisch umwandeln", systemImage: "pin")
                                 }
                                 .tint(.indigo)
                             }
@@ -163,7 +222,7 @@ struct LeasesView: View {
             }
         } header: {
             HStack(alignment: .firstTextBaseline) {
-                Text(network.rawValue)
+                Text(network)
                 Spacer()
                 Text(verbatim: "\(leases.count) \(L10n.s("Einträge"))")
                     .font(.caption)
@@ -184,11 +243,11 @@ struct LeasesView: View {
     }
 
     @ViewBuilder
-    private func usageSummary(for network: LeaseNetwork) -> some View {
-        if let usage = model.usage(for: network) {
+    private func usageSummary(for network: String) -> some View {
+        if let usage = model.poolSummary(for: network) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Auslastung")
+                    Text("Auslastung der Adressbereiche")
                         .font(.subheadline)
                     Spacer()
                     Text(verbatim: "\(usage.percent) %")
@@ -197,20 +256,33 @@ struct LeasesView: View {
                 }
                 ProgressView(value: Double(usage.used), total: Double(max(usage.capacity, 1)))
                     .tint(color(for: usage.level))
-                HStack(spacing: 4) {
-                    Text(verbatim: "\(usage.used) / \(usage.capacity)")
-                        .monospacedDigit()
-                    Text("belegt")
-                }
+                Text(L10nF(
+                    "{} von {} Adressen belegt ({} %)",
+                    "\(usage.used)",
+                    "\(usage.capacity)",
+                    "\(usage.percent)"
+                ))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                Text(verbatim: "\(L10n.s("Statisch")) \(usage.statics) · \(L10n.s("Dynamisch")) \(usage.dynamic) · \(L10n.s("Frei")) \(usage.free)")
-                    .font(.caption)
+                Text(L10nF(
+                    "{} statisch · {} dynamisch · {} frei · Bereich {} – {}",
+                    "\(usage.statics)",
+                    "\(usage.dynamic)",
+                    "\(usage.capacity > usage.used ? usage.capacity - usage.used : 0)",
+                    usage.start.isEmpty ? "–" : usage.start,
+                    usage.end.isEmpty ? "–" : usage.end
+                ))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                if let peak = usage.peakUsed {
+                    Text(L10nF(
+                        "Höchststand: {} von {} am {}",
+                        "\(peak)",
+                        "\(usage.capacity)",
+                        usage.peakLabel ?? "–"
+                    ))
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
-                if let peak = model.peak(for: network), peak.used > 0 {
-                    Text(verbatim: "\(L10n.s("Höchststand")): \(peak.used) · \(peak.at.formatted(date: .abbreviated, time: .shortened))")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
                 }
                 if usage.clashes > 0 {
                     Label {
@@ -227,7 +299,7 @@ struct LeasesView: View {
             Button {
                 showsRanges = true
             } label: {
-                Label("Adressbereich festlegen", systemImage: "ruler")
+                Label("Adressbereiche", systemImage: "ruler")
                     .font(.footnote)
             }
         }
@@ -253,7 +325,7 @@ struct LeasesView: View {
             ContentUnavailableView(
                 "Keine Leases",
                 systemImage: "network.slash",
-                description: Text("Die Firewall hat keine Reservierungen oder dynamischen Leases geliefert.")
+                description: Text("Der TFK Router hat keine Reservierungen oder dynamischen Leases geliefert.")
             )
         }
     }
@@ -265,16 +337,23 @@ struct LeasesView: View {
                 Button("Adressbereiche", systemImage: "slider.horizontal.3") {
                     showsRanges = true
                 }
-                if let exportURL = model.usageExportURL {
+                if model.isRemoteMode {
+                    Button {
+                        exportRemoteUsage()
+                    } label: {
+                        Label("Auslastungsverlauf exportieren…", systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(isExporting)
+                } else if let exportURL = model.usageExportURL {
                     ShareLink(item: exportURL) {
-                        Label("Auslastung exportieren…", systemImage: "square.and.arrow.up")
+                        Label("Auslastungsverlauf exportieren…", systemImage: "square.and.arrow.up")
                     }
                 }
                 Button(role: .destructive) {
-                    model.signOut()
+                    Task { await model.disconnectAction() }
                 } label: {
                     Label(
-                        model.isDemo ? L10n.s("Demo beenden") : L10n.s("Abmelden"),
+                        model.isDemo ? L10n.s("Demo beenden") : L10n.s("Trennen"),
                         systemImage: "rectangle.portrait.and.arrow.right"
                     )
                 }
@@ -290,6 +369,21 @@ struct LeasesView: View {
             }
             .disabled(model.isLoadingLeases)
             .accessibilityLabel("Aktualisieren")
+        }
+    }
+
+    private func exportRemoteUsage() {
+        guard !isExporting else { return }
+        isExporting = true
+        exportError = nil
+        Task {
+            defer { isExporting = false }
+            do {
+                let url = try await model.exportRemoteUsageCSV()
+                exportedFile = ExportedFile(url: url)
+            } catch {
+                exportError = AppModel.message(for: error)
+            }
         }
     }
 

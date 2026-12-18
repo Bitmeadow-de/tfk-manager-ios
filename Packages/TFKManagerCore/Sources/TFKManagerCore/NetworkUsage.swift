@@ -77,6 +77,14 @@ public struct NetworkUsage: Equatable, Sendable {
         case normal
         case warning
         case danger
+
+        public init(serverLevel: String?) {
+            switch serverLevel?.lowercased() {
+            case "danger": self = .danger
+            case "warning": self = .warning
+            default: self = .normal
+            }
+        }
     }
 
     public let capacity: UInt64
@@ -85,6 +93,24 @@ public struct NetworkUsage: Equatable, Sendable {
     public let dynamic: UInt64
     /// Dynamic leases on an address reserved for a different MAC address.
     public let clashes: UInt64
+    /// Server-provided level in remote mode; local pools derive it from `percent`.
+    public let levelOverride: Level?
+
+    public init(
+        capacity: UInt64,
+        used: UInt64,
+        statics: UInt64,
+        dynamic: UInt64,
+        clashes: UInt64,
+        levelOverride: Level? = nil
+    ) {
+        self.capacity = capacity
+        self.used = used
+        self.statics = statics
+        self.dynamic = dynamic
+        self.clashes = clashes
+        self.levelOverride = levelOverride
+    }
 
     public var percent: UInt64 {
         capacity == 0 ? 0 : used * 100 / capacity
@@ -95,7 +121,8 @@ public struct NetworkUsage: Equatable, Sendable {
     }
 
     public var level: Level {
-        switch percent {
+        if let levelOverride { return levelOverride }
+        return switch percent {
         case 95...: .danger
         case 85...: .warning
         default: .normal

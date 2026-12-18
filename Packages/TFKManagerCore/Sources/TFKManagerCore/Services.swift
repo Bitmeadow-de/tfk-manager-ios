@@ -7,23 +7,21 @@ public struct ApplianceService: Identifiable, Hashable, Sendable {
     public let description: String
     public let running: Bool
     public let locked: Bool
+    public let canStop: Bool
 
-    public init(id: String, name: String, description: String, running: Bool, locked: Bool) {
+    public init(id: String, name: String, description: String, running: Bool, locked: Bool, canStop: Bool? = nil) {
         self.id = id
         self.name = name
         self.description = description
         self.running = running
         self.locked = locked
+        self.canStop = canStop ?? (!locked && !Self.noStop.contains(name))
     }
 
     /// Core services that may be restarted but never stopped from the app.
     public static let noStop: Set<String> = [
         "dhcpd", "dnsmasq", "unbound", "openvpn", "openssh", "dpinger"
     ]
-
-    public var canStop: Bool {
-        !locked && !Self.noStop.contains(name)
-    }
 }
 
 public enum ServiceAction: String, CaseIterable, Sendable {

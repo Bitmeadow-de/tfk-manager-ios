@@ -8,6 +8,7 @@ struct UpdatesView: View {
     @State private var changes: [PackageChange] = []
     @State private var configChanges: [ConfigChange] = []
     @State private var errors: [String] = []
+    @State private var remoteProduct: [RemoteLabeledValue] = []
     @State private var selected = 0
     @State private var isLoading = false
     @State private var loaded = false
@@ -16,14 +17,14 @@ struct UpdatesView: View {
         List {
             if model.isDemo {
                 Section {
-                    Label("Demo-Modus – lokale Beispieldaten, keine Verbindung zur Firewall.", systemImage: "info.circle")
+                    Label("Demo-Modus – lokale Beispieldaten, keine Verbindung zum TFK Router.", systemImage: "info.circle")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
-            if model.connection == nil && !model.isDemo {
+            if !model.isRemoteMode && model.connection == nil && !model.isDemo {
                 Section {
-                    Text("Aktualisierungen erfordern eine direkte Verbindung zur Firewall.")
+                    Text("Updates erfordern eine direkte OPNsense-Verbindung.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -58,7 +59,7 @@ struct UpdatesView: View {
                     Section {
                         HStack(spacing: 8) {
                             ProgressView()
-                            Text("Aktualisierungen werden geladen…")
+                            Text("Wird geladen…")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
@@ -76,27 +77,49 @@ struct UpdatesView: View {
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
-                .disabled(isLoading || model.connection == nil)
-                .accessibilityLabel("Aktualisieren")
+                .disabled(isLoading || (!model.isRemoteMode && model.connection == nil))
+                .accessibilityLabel("Neu laden")
             }
         }
         .task {
             if model.isDemo {
                 loadDemo()
+            } else if model.isRemoteMode {
+                if !loaded { await loadRemote() }
             } else if model.connection != nil && !loaded {
                 await load()
             }
         }
         .refreshable {
-            if model.connection != nil && !model.isDemo {
+            if model.isDemo { return }
+            if model.isRemoteMode {
+                await loadRemote()
+            } else if model.connection != nil {
                 await load()
             }
         }
     }
 
     private var systemSection: some View {
-        Section("System") {
-            if product.isEmpty && changes.isEmpty {
+        Section {
+            if model.isRemoteMode {
+                if remoteProduct.isEmpty && changes.isEmpty {
+                    if isLoading {
+                        ProgressView()
+                    } else {
+                        Text("Nichts aufgezeichnet.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    ForEach(Array(remoteProduct.enumerated()), id: \.offset) { _, item in
+                        LabeledContent(remoteProductLabel(item.label), value: item.value)
+                    }
+                    if let last = changes.first {
+                        LabeledContent("Letzte Paketänderung", value: last.time)
+                    }
+                }
+            } else if product.isEmpty && changes.isEmpty {
                 if isLoading {
                     ProgressView()
                 } else {
@@ -112,6 +135,25 @@ struct UpdatesView: View {
                     LabeledContent("Letzte Paketänderung", value: last.time)
                 }
             }
+        } header: {
+            Text("System")
+        } footer: {
+            if loaded && !(product.isEmpty && remoteProduct.isEmpty && changes.isEmpty) {
+                Text(L10nF(
+                    "{} Paketänderungen · {} Konfigurationsänderungen.",
+                    "\(changes.count)",
+                    "\(configChanges.count)"
+                ))
+            }
+        }
+    }
+
+    private func remoteProductLabel(_ label: String) -> String {
+        switch label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "version": L10n.s("Version")
+        case "betriebszeit", "laufzeit", "uptime": L10n.s("Laufzeit")
+        case "letzte konfigurationsänderung", "last config change": L10n.s("Letzte Konfigurationsänderung")
+        default: label
         }
     }
 
@@ -231,6 +273,25 @@ struct UpdatesView: View {
         ]
         errors = []
         loaded = true
+    }
+
+    private func loadRemote() async {
+        guard model.isRemoteMode, !isLoading else { return }
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let response = try await model.loadRemoteUpdates()
+            remoteProduct = response.product ?? []
+            changes = RemotePayloadMapper.packageChanges(from: response.changes ?? [])
+            configChanges = RemotePayloadMapper.configChanges(from: response.config ?? [])
+            errors = response.errors ?? []
+            loaded = true
+        } catch is CancellationError {
+            return
+        } catch {
+            errors = [AppModel.message(for: error)]
+            loaded = true
+        }
     }
 
     private func load() async {

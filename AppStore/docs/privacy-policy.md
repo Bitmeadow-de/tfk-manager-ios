@@ -6,10 +6,10 @@
 
 ## Deutsch
 
-TFK Manager ("die App") wird von der Schule bzw. dem Betreiber der jeweiligen OPNsense-Firewall betrieben. Die App übertragt keine personenbezogenen Daten an den Entwickler oder an Dritte.
+TFK Manager ("die App") wird von der Schule bzw. dem Betreiber der jeweiligen TFK Router betrieben. Die App übertragt keine personenbezogenen Daten an den Entwickler oder an Dritte.
 
-- **Verbindungsdaten:** Firewall-Adresse, Benutzername, Passwort, API-Zugangsdaten und freigegebene Zertifikats-Fingerabdrücke werden ausschließlich lokal auf dem Gerät gespeichert (Einstellungen bzw. Schlüsselbund) und durch Face ID, Touch ID oder Gerätecode geschützt.
-- **Netzwerkverbindungen:** Die App verbindet sich ausschließlich mit der von Ihnen eingegebenen Firewall-Adresse (HTTPS). Es werden keine Telemetrie-, Analyse- oder Werbedienste verwendet.
+- **Verbindungsdaten:** TFK-Router-Adresse, Benutzername, Passwort, API-Zugangsdaten und freigegebene Zertifikats-Fingerabdrücke werden ausschließlich lokal auf dem Gerät gespeichert (Einstellungen bzw. Schlüsselbund) und durch Face ID, Touch ID oder Gerätecode geschützt.
+- **Netzwerkverbindungen:** Die App verbindet sich ausschließlich mit der von Ihnen eingegebenen TFK-Router-Adresse (HTTPS). Es werden keine Telemetrie-, Analyse- oder Werbedienste verwendet.
 - **Lokale Dateien:** Inventar-CSV-Dateien, Nutzungshistorie und Protokollexporte verbleiben auf dem Gerät und werden nur auf ausdrückliche Aktion geteilt.
 - **Keine Erhebung:** Der Entwickler erhebt, speichert oder verarbeitet keine personenbezogenen Daten aus der Nutzung der App.
 

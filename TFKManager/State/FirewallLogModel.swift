@@ -32,14 +32,39 @@ final class FirewallLogModel {
     private var runToken = 0
     private var failures = 0
     private var lastActivity = Date.distantPast
+    private(set) var isRemotePolling = false
 
     func start(api: any ApplianceBackend) {
         guard runTask == nil else { return }
+        isRemotePolling = false
         failures = 0
         runToken &+= 1
         let token = runToken
         runTask = Task { [weak self] in
             await self?.run(api: api, token: token)
+        }
+    }
+
+    /// Remote mode: sequential `firewall/poll` long-polls (~3 s server window), 0.5 s delay after
+    /// each response, error backoff 2 → 10 s. Keeps the latest 500 events and stops with the view
+    /// or when the app is backgrounded.
+    func startRemote(
+        client: RemoteClient,
+        onNeedsLogin: @escaping @MainActor @Sendable (String?) -> Void,
+        onAuthFailure: @escaping @MainActor @Sendable (Error) -> Void
+    ) {
+        guard runTask == nil else { return }
+        isRemotePolling = true
+        failures = 0
+        runToken &+= 1
+        let token = runToken
+        runTask = Task { [weak self] in
+            await self?.runRemote(
+                client: client,
+                token: token,
+                onNeedsLogin: onNeedsLogin,
+                onAuthFailure: onAuthFailure
+            )
         }
     }
 
@@ -126,11 +151,11 @@ final class FirewallLogModel {
                             await self?.append(event, token: token)
                         }
                     )
-                    return .ended(L10n.s("Die Firewall hat den Stream beendet."))
+                    return .ended(L10n.s("Der TFK Router hat den Stream beendet."))
                 } catch is CancellationError {
                     return .cancelled
                 } catch let error as FirewallStreamError where error == .closed {
-                    return .ended(L10n.s("Die Firewall hat den Stream beendet."))
+                    return .ended(L10n.s("Der TFK Router hat den Stream beendet."))
                 } catch {
                     return .ended(FirewallLogModel.describe(error))
                 }
@@ -190,40 +215,128 @@ final class FirewallLogModel {
         lastEventAt = Date()
     }
 
+    // MARK: - Remote polling loop
+
+    private func runRemote(
+        client: RemoteClient,
+        token: Int,
+        onNeedsLogin: @escaping @MainActor @Sendable (String?) -> Void,
+        onAuthFailure: @escaping @MainActor @Sendable (Error) -> Void
+    ) async {
+        isRunning = true
+        defer {
+            if runToken == token {
+                isRunning = false
+                runTask = nil
+            }
+        }
+        var backoff = RemotePollBackoff(initial: 2, maximum: 10)
+        var sequence = (events.map(\.sequence).max() ?? 0) &+ 1
+        status = .connecting
+        while !Task.isCancelled && runToken == token {
+            do {
+                let response = try await client.firewallPoll()
+                guard !Task.isCancelled, runToken == token else { break }
+                if !response.ok {
+                    if response.needsLogin == true {
+                        let message = L10n.s("Für die TFK-Router-Abfrage ist eine gültige OPNsense-Anmeldung erforderlich.")
+                        status = .failed(message)
+                        onNeedsLogin(response.username)
+                        return
+                    }
+                    let reason = response.error?.isEmpty == false
+                        ? response.error!
+                        : L10n.s("TFK-Router-Abfrage fehlgeschlagen.")
+                    let delay = backoff.nextDelay()
+                    status = .retrying(seconds: Int(delay.rounded(.up)), reason: reason)
+                    try? await Task.sleep(for: .seconds(delay))
+                    if runToken == token { status = .connecting }
+                    continue
+                }
+                backoff.reset()
+                failures = 0
+                let mapped = RemoteFirewallEventMapper.events(
+                    from: response.events ?? [],
+                    startingSequence: sequence
+                )
+                sequence &+= UInt64(mapped.count)
+                appendRemote(mapped, token: token)
+                try? await Task.sleep(for: .seconds(0.5))
+            } catch is CancellationError {
+                break
+            } catch {
+                guard !Task.isCancelled, runToken == token else { break }
+                let message = RemoteErrorText.message(for: error)
+                if let clientError = error as? RemoteClientError {
+                    switch clientError {
+                    case .tokenInvalid, .refreshInvalid, .refreshFailed, .notPaired,
+                         .forbidden, .remoteDisabled:
+                        status = .failed(message)
+                        onAuthFailure(error)
+                        return
+                    default:
+                        break
+                    }
+                }
+                let delay = backoff.nextDelay()
+                status = .retrying(seconds: Int(delay.rounded(.up)), reason: message)
+                try? await Task.sleep(for: .seconds(delay))
+                if runToken == token { status = .connecting }
+            }
+        }
+    }
+
+    private func appendRemote(_ newEvents: [FirewallEvent], token: Int) {
+        guard runToken == token else { return }
+        lastActivity = Date()
+        failures = 0
+        status = .streaming
+        for event in newEvents {
+            total &+= 1
+            if events.count == Self.limit {
+                events.removeFirst()
+            }
+            events.append(event)
+        }
+        if !newEvents.isEmpty {
+            lastEventAt = Date()
+        }
+    }
+
     private static func describe(_ error: Error) -> String {
         if let error = error as? FirewallStreamError {
             switch error {
             case .expired:
                 return L10n.s("Die Sitzung ist abgelaufen.")
             case .httpStatus(let status):
-                return L10n.s("Die Firewall hat einen HTTP-Fehler gemeldet.") + " (HTTP \(status))"
+                return L10n.s("Der TFK Router hat einen HTTP-Fehler gemeldet.") + " (HTTP \(status))"
             case .lineTooLong:
                 return L10n.s("Ein Ereignis war zu groß für die Anzeige.")
             case .unreadableResponse:
-                return L10n.s("Die Firewall hat unerwartet geantwortet.")
+                return L10n.s("Der TFK Router hat unerwartet geantwortet.")
             case .closed:
-                return L10n.s("Die Firewall hat den Stream beendet.")
+                return L10n.s("Der TFK Router hat den Stream beendet.")
             }
         }
         if let error = error as? ApplianceAPIError {
             switch error {
             case .certificateNeedsApproval:
-                return L10n.s("Das Zertifikat der Firewall ist nicht vertraut.")
+                return L10n.s("Das Zertifikat des TFK Routers ist nicht vertraut.")
             case .sessionExpired:
                 return L10n.s("Sitzung abgelaufen. Bitte erneut anmelden.")
             case .httpStatus(let status):
-                return L10n.s("Die Firewall hat einen HTTP-Fehler gemeldet.") + " (HTTP \(status))"
+                return L10n.s("Der TFK Router hat einen HTTP-Fehler gemeldet.") + " (HTTP \(status))"
             default:
-                return L10n.s("Die Firewall hat unerwartet geantwortet.")
+                return L10n.s("Der TFK Router hat unerwartet geantwortet.")
             }
         }
         if let error = error as? URLError {
             switch error.code {
             case .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .timedOut,
                  .networkConnectionLost, .dnsLookupFailed:
-                return L10n.s("Die Firewall ist nicht erreichbar. Adresse und Netzwerk prüfen.")
+                return L10n.s("Der TFK Router ist nicht erreichbar. Adresse und Netzwerk prüfen.")
             case .serverCertificateUntrusted, .secureConnectionFailed:
-                return L10n.s("Das Zertifikat der Firewall ist nicht vertraut.")
+                return L10n.s("Das Zertifikat des TFK Routers ist nicht vertraut.")
             default:
                 return L10n.s("Die Verbindung ist fehlgeschlagen.")
             }

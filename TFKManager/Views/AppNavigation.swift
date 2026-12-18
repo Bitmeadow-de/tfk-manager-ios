@@ -18,7 +18,7 @@ enum AppCategory: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .inventorySync: L10n.s("Inventarabgleich")
         case .liveLeases: L10n.s("Aktuelle Leases")
-        case .firewallLog: L10n.s("Firewall-Log")
+        case .firewallLog: L10n.s("TFK-Router-Log")
         case .services: L10n.s("Dienste")
         case .systemLog: L10n.s("Systemlog")
         case .updates: L10n.s("Updates")
@@ -118,7 +118,7 @@ struct CompactTabRoot: View {
                 CategoryScreen(category: .liveLeases)
             }
             .tabItem {
-                Label("Leases", systemImage: "network")
+                Label("Aktuelle Leases", systemImage: "network")
             }
             .tag(AppTab.liveLeases)
 
@@ -126,7 +126,7 @@ struct CompactTabRoot: View {
                 CategoryScreen(category: .inventorySync)
             }
             .tabItem {
-                Label("Inventar", systemImage: "list.bullet.rectangle")
+                Label("Inventarabgleich", systemImage: "list.bullet.rectangle")
             }
             .tag(AppTab.inventorySync)
 
@@ -134,7 +134,7 @@ struct CompactTabRoot: View {
                 CategoryScreen(category: .firewallLog)
             }
             .tabItem {
-                Label("Firewall", systemImage: "shield.lefthalf.filled")
+                Label("TFK-Router-Log", systemImage: "shield.lefthalf.filled")
             }
             .tag(AppTab.firewallLog)
 

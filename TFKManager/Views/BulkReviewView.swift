@@ -2,7 +2,7 @@ import SwiftUI
 import TFKManagerCore
 
 struct BulkReviewView: View {
-    let network: LeaseNetwork
+    let network: String
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -21,14 +21,14 @@ struct BulkReviewView: View {
     }
 
     private var batch: ReservationBatch {
-        ReservationBatch.batch(network: network.rawValue, choices: choices)
+        ReservationBatch.batch(network: network, choices: choices)
     }
 
     private var liveDestination: String {
         if let host = model.connection?.origin.host {
-            return "\(host) · \(network.rawValue)"
+            return "\(host) · \(network)"
         }
-        return "\(L10n.s("Demo-Modus")) · \(network.rawValue)"
+        return "\(L10n.s("Demo-Modus")) · \(network)"
     }
 
     private var canRun: Bool {
@@ -41,7 +41,7 @@ struct BulkReviewView: View {
             List {
                 if choices.isEmpty {
                     Section {
-                        Text("Keine Änderungen nötig. Soll-Liste und Bestand stimmen überein.")
+                        Text("Keine Änderungen nötig.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -54,7 +54,7 @@ struct BulkReviewView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Änderungen prüfen")
+            .navigationTitle(L10nF("Statische Änderungen prüfen · {}", network))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -108,7 +108,7 @@ struct BulkReviewView: View {
         } header: {
             Text("Änderungen")
         } footer: {
-            Text("Hinzufügen legt neue Reservierungen an, Entfernen löscht Reservierungen, die nicht mehr in der Soll-Liste stehen. Konflikte werden aktualisiert.")
+            Text("Hinzufügen legt neue Reservierungen an, Löschen löscht Reservierungen, die nicht mehr in der Eingehenden Liste stehen. Konflikte werden aktualisiert.")
         }
     }
 
@@ -138,7 +138,7 @@ struct BulkReviewView: View {
             }
             .disabled(isApplying)
             ForEach(Array(choices[index].blockers.enumerated()), id: \.offset) { _, blocker in
-                Text(verbatim: "⚠︎ " + L10n.s("Auswählen löscht auch") + " \(blocker.hostname) · \(blocker.ip) · \(blocker.mac)")
+                Text(verbatim: "⚠︎ " + L10nF("Diese Aktualisierung löscht außerdem {} · {} · {}", blocker.hostname, blocker.ip, blocker.mac))
                     .font(.caption2)
                     .foregroundStyle(.red)
             }
@@ -155,7 +155,7 @@ struct BulkReviewView: View {
                     lines = []
                 }
             if !dryRun {
-                Text(L10n.s("Ziel: ") + liveDestination)
+                Text(liveDestination)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Toggle("Ich bestätige die ausgewählten Änderungen", isOn: $confirmed)
@@ -178,7 +178,7 @@ struct BulkReviewView: View {
             if model.connection == nil {
                 Text("Im Demo-Modus ist nur der Probelauf möglich.")
             } else {
-                Text("Die Änderungen werden nacheinander auf die Firewall geschrieben. Bei einem unklaren Ergebnis wird der Rest übersprungen.")
+                Text("Die Änderungen werden nacheinander auf den TFK Router geschrieben. Bei einem unklaren Ergebnis wird der Rest übersprungen.")
             }
         }
     }
@@ -200,7 +200,7 @@ struct BulkReviewView: View {
     private func load() {
         guard !loaded else { return }
         let rows = model.inventoryRows(for: network)
-        choices = ReservationBatch.choices(rows: rows, network: network)
+        choices = ReservationBatch.choices(rows: rows, network: LeaseNetwork(rawValue: network) ?? .green)
         baseline = model.existingLeaseRows(for: network)
         loaded = true
     }
@@ -211,14 +211,14 @@ struct BulkReviewView: View {
             do {
                 try batch.validate(against: baseline)
             } catch let error as ReservationBatchError {
-                lines = [L10n.s("Vorprüfung gestoppt: ") + describe(error)]
+                lines = [L10nF("Vorprüfung hat den Stapel gestoppt: {}", describe(error))]
                 return
             } catch {
                 lines = [AppModel.message(for: error)]
                 return
             }
             var preview = [
-                "\(network.rawValue) · \(batch.operations.count) \(L10n.s("geplante Änderungen"))"
+                "\(network) · \(batch.operations.count) \(L10n.s("geplante Änderungen"))"
             ]
             preview.append(contentsOf: batch.operations.map { "Probelauf · " + AppModel.describe(operationChange($0)) })
             lines = preview
@@ -237,11 +237,11 @@ struct BulkReviewView: View {
     private func operationChange(_ operation: BulkOperation) -> ReservationChange {
         switch operation {
         case .add(let lease):
-            ReservationChange(path: "add_static_lease", network: network.rawValue, lease: lease)
+            ReservationChange(path: "add_static_lease", network: network, lease: lease)
         case .update(let old, let new):
-            ReservationChange(path: "update_static_lease", network: network.rawValue, lease: new, oldMAC: old.mac)
+            ReservationChange(path: "update_static_lease", network: network, lease: new, oldMAC: old.mac)
         case .delete(let lease):
-            ReservationChange(path: "del_static_lease", network: network.rawValue, lease: lease)
+            ReservationChange(path: "del_static_lease", network: network, lease: lease)
         }
     }
 
@@ -251,7 +251,7 @@ struct BulkReviewView: View {
         switch verb {
         case .add: L10n.s("Hinzufügen")
         case .update: L10n.s("Aktualisieren")
-        case .delete: L10n.s("Entfernen")
+        case .delete: L10n.s("Löschen")
         }
     }
 
@@ -270,7 +270,7 @@ struct BulkReviewView: View {
         switch operation {
         case .add: L10n.s("Neue Reservierung anlegen")
         case .update: L10n.s("Vorhandene Reservierung aktualisieren")
-        case .delete: L10n.s("Reservierung auf der Firewall löschen")
+        case .delete: L10n.s("Reservierung auf dem TFK Router löschen")
         }
     }
 
@@ -288,10 +288,10 @@ struct BulkReviewView: View {
     private func color(for line: String) -> Color {
         if line.hasPrefix("OK") || line.hasPrefix("Probelauf") { return .secondary }
         if line.hasPrefix(L10n.s("Abgelehnt")) || line.hasPrefix(L10n.s("Unbestätigt"))
-            || line.hasPrefix(L10n.s("Vorprüfung gestoppt")) {
+            || line.hasPrefix(L10n.s("Vorprüfung hat den Stapel gestoppt")) {
             return .red
         }
-        if line.hasPrefix(L10n.s("Abgebrochen")) { return .orange }
+        if line.hasPrefix(L10n.s("Abgebrochen")) || line.hasPrefix("Abgebrochen") { return .orange }
         return .primary
     }
 }

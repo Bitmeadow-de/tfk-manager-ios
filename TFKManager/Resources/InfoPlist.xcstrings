@@ -1,40 +1,40 @@
 {
-  "sourceLanguage" : "de",
-  "strings" : {
-    "NSFaceIDUsageDescription" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Face ID entsperrt das gespeicherte Firewall-Konto."
+  "sourceLanguage": "de",
+  "strings": {
+    "NSFaceIDUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID entsperrt das gespeicherte TFK-Router-Konto."
           }
         },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Face ID unlocks the saved firewall account."
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID unlocks the saved TFK Router account."
           }
         }
       }
     },
-    "NSLocalNetworkUsageDescription" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TFK Manager verbindet sich direkt mit der OPNsense-Firewall im Schulnetz."
+    "NSLocalNetworkUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TFK Manager verbindet sich direkt mit der TFK Router im Schulnetz."
           }
         },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TFK Manager connects directly to the OPNsense firewall on the school network."
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TFK Manager connects directly to the TFK Router on the school network."
           }
         }
       }
     }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

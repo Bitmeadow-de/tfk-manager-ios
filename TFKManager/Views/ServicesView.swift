@@ -53,7 +53,7 @@ struct ServicesView: View {
         Section {
             if let services = model.services {
                 if services.isEmpty {
-                    Text("Die Firewall hat keine Dienste gemeldet.")
+                    Text("Keine Dienste vorhanden.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } else {
@@ -76,7 +76,10 @@ struct ServicesView: View {
         } header: {
             Text("Dienste")
         } footer: {
-            Text("Dienste werden direkt auf der Firewall gestartet, neu gestartet oder gestoppt. Kern- und gesperrte Dienste lassen sich nur neu starten.")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("OPNsense-Dienste starten, neu starten und stoppen.")
+                Text("Gesperrter oder zentraler Dienst: Stoppen ist gesperrt. Neu starten verwenden.")
+            }
         }
     }
 
@@ -98,6 +101,11 @@ struct ServicesView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                if service.running && (service.locked || !service.canStop) {
+                    Text("Gesperrter oder zentraler Dienst: Stoppen ist gesperrt. Neu starten verwenden.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 8)
             Text(service.running ? L10n.s("läuft") : L10n.s("gestoppt"))
@@ -115,6 +123,9 @@ struct ServicesView: View {
                         Button(actionLabel(action), role: action == .stop ? .destructive : nil) {
                             pendingAction = PendingServiceAction(action: action, service: service)
                         }
+                    } else if action == .stop && service.running && (service.locked || !service.canStop) {
+                        Button(actionLabel(action), role: .destructive) {}
+                            .disabled(true)
                     }
                 }
             } label: {
@@ -135,20 +146,26 @@ struct ServicesView: View {
     }
 
     private func title(for pending: PendingServiceAction) -> String {
-        let name = pending.service.name.isEmpty ? pending.service.id : pending.service.name
+        let service = pending.service
+        let descriptor = service.name.isEmpty
+            ? (service.description.isEmpty ? service.id : service.description)
+            : (service.name == service.id && !service.description.isEmpty ? service.description : service.name)
         switch pending.action {
-        case .start: return L10n.s("Dienst starten?") + " (\(name))"
-        case .restart: return L10n.s("Dienst neu starten?") + " (\(name))"
-        case .stop: return L10n.s("Dienst stoppen?") + " (\(name))"
+        case .start:
+            return L10nF("Dienst {} ({}) auf dem TFK Router starten?", service.id, descriptor)
+        case .restart:
+            return L10nF("Dienst {} ({}) auf dem TFK Router neu starten?", service.id, descriptor)
+        case .stop:
+            return L10nF("Dienst {} ({}) auf dem TFK Router stoppen?", service.id, descriptor)
         }
     }
 
     private func message(for pending: PendingServiceAction) -> String {
         let name = pending.service.name.isEmpty ? pending.service.id : pending.service.name
         switch pending.action {
-        case .start: return name + " " + L10n.s("wird auf der Firewall gestartet.")
-        case .restart: return name + " " + L10n.s("wird auf der Firewall neu gestartet. Verbindungen können kurz abbrechen.")
-        case .stop: return name + " " + L10n.s("wird auf der Firewall gestoppt. Dienste, die den Dienst nutzen, sind nicht mehr erreichbar.")
+        case .start: return L10nF("{} wird auf dem TFK Router gestartet.", name)
+        case .restart: return L10nF("{} wird auf dem TFK Router neu gestartet. Verbindungen können kurz abbrechen.", name)
+        case .stop: return L10nF("{} wird auf dem TFK Router gestoppt. Dienste, die den Dienst nutzen, sind nicht mehr erreichbar.", name)
         }
     }
 }

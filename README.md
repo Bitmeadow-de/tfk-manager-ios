@@ -9,7 +9,7 @@ Status: connection flow with certificate trust on first use, Keychain-backed
 credentials, the lease overview with utilisation, misuse warnings, peak history
 and CSV export, the inventory comparison (CSV import, live snapshot, status
 filters), single dynamic → static conversion with conflict review, and a System
-tab with service control, a core-log reader, the live firewall log stream and
+tab with service control, a core-log reader, the live TFK Router log stream and
 network activity analysis are in place, including reviewed bulk reservation
 changes (add/update/delete with precheck, dry run and stop-on-uncertain), local
 run history and settings (automatic lease refresh with backoff, OPNsense API
@@ -62,7 +62,7 @@ xcodebuild -project TFKManager.xcodeproj -scheme TFKManager \
 | `Packages/TFKManagerCore` | Platform-independent logic: origin normalisation, lease parsing, address ranges and utilisation (Swift Testing tests) |
 | `TFKManager/Services` | `ApplianceBackend` protocol, `ApplianceAPI` (OPNsense session with re-login, API account discovery and fallback reads), `FirewallStream` (SSE client), `TLSChallengeDelegate` (trust on first use), `SecureStore`/`CredentialStore` (Keychain, including the API account), `RangeStore` (address ranges), `InventoryStore`/`UsageStore`/`RunLogStore` (inventory CSV, usage history, run history) |
 | `TFKManager/State` | `AppModel`: connection, certificate approval, saved profile, leases, ranges |
-| `TFKManager/Views` | SwiftUI screens (connection, certificate trust, leases, address ranges, inventory, conversion/bulk review, system/services, log reader, firewall log, network activity, run history, settings) |
+| `TFKManager/Views` | SwiftUI screens (connection, certificate trust, leases, address ranges, inventory, conversion/bulk review, system/services, log reader, TFK Router log, network activity, run history, settings) |
 | `TFKManager/Resources` | Asset catalog and string catalog (German source language, English translations) |
 
 ## Roadmap
@@ -82,7 +82,7 @@ it is ported in phases:
    Done.
 4. ~~Services (start, restart, stop with confirmation and protected core
    services), the core-log reader (log picker, severity, paging, search, CSV
-   export, auto-refresh), the live firewall log (pass/block/redirect filter,
+   export, auto-refresh), the live TFK Router log (pass/block/redirect filter,
    reconnect backoff, stale-stream renewal) and network activity analysis
    (segment health, device risk scoring, unknown private addresses).~~ Done,
    direct connection only. The delegated-server audience follows.

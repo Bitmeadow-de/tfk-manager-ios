@@ -2,6 +2,27 @@ import Foundation
 import Observation
 import TFKManagerCore
 
+enum RemoteLogAccessState: Equatable {
+    case unchecked
+    case readable
+    case empty
+    case unreadable(reason: String?)
+}
+
+struct PoolSummary {
+    let start: String
+    let end: String
+    let used: UInt64
+    let capacity: UInt64
+    let statics: UInt64
+    let dynamic: UInt64
+    let clashes: UInt64
+    let percent: UInt64
+    let level: NetworkUsage.Level
+    let peakUsed: UInt64?
+    let peakLabel: String?
+}
+
 @MainActor
 @Observable
 final class AppModel {
@@ -17,6 +38,8 @@ final class AppModel {
         let fingerprint: String
     }
 
+    // MARK: - Direct connection state
+
     var address = ""
     var username = ""
     var password = ""
@@ -27,9 +50,9 @@ final class AppModel {
     var errorMessage: String?
     var leases: ApplianceLeases?
     var isLoadingLeases = false
-    var ranges: [LeaseNetwork: AddressRange] = [:]
-    var peaks: [LeaseNetwork: UsagePeak] = [:]
-    var inventory: [LeaseNetwork: [InventoryStore.Role: InventoryStore.Source]] = [:]
+    var ranges: [String: AddressRange] = [:]
+    var peaks: [String: UsagePeak] = [:]
+    var inventory: [String: [InventoryStore.Role: InventoryStore.Source]] = [:]
     var inventoryError: String?
     let firewall = FirewallLogModel()
     var runHistory: [RunLogEntry] = []
@@ -42,6 +65,57 @@ final class AppModel {
     var serviceMessage: String?
     /// Screenshot and preview fixture; never used against an appliance.
     private(set) var isDemo = false
+
+    // MARK: - Remote (IServ) connection state
+
+    var connectionMode: ConnectionMode = RemoteProfileStore.loadMode()
+    var remoteProfile: RemoteProfile = RemoteProfileStore.loadProfile()
+    var remoteState: RemoteSessionState = .unpaired
+    var remoteStatusDetail: String?
+    var remoteMessage: String?
+    var remoteInfoMessage: String?
+    var remoteMeta: ValidatedRemoteMeta?
+    var remoteSession: RemoteSessionResponse?
+    var remotePools: RemotePools?
+    var remoteIsLoadingSession = false
+    var remoteHistory: [RemoteHistoryEntry] = []
+    var remoteIsLoadingHistory = false
+    var remoteHistoryError: String?
+    var remoteOpnsenseStatus: RemoteOpnsenseStatus?
+    var remoteOpnsenseError: String?
+    var remoteOpnsenseInfo: String?
+    var remoteOpnsenseConnecting = false
+    var remoteOpnsenseRetryAvailable = false
+    var remoteSettingsMessage: String?
+    var remoteSettingsWorking = false
+    var remoteLiveBatch: RemoteLiveBatchFlag?
+    var remoteBatchRunning = false
+    var remoteBatchCancelRequested = false
+    var remoteBatchLines: [String] = []
+    var remoteBatchStatusMessage: String?
+    var remoteBatchHaltHeadline: String?
+    var remoteBatchHaltDetail: String?
+    var remoteBatchInterruptedMessage: String?
+    var remoteBatchProgressDone = 0
+    var remoteBatchProgressTotal = 0
+    var remoteBatchLastCounts: RemoteBatchCounts?
+    var remoteResumePrompt: RemoteLiveBatchFlag?
+    var remoteBatchSheetActive = false
+    var remoteLogProbes: [String: RemoteLogAccessState] = [:]
+    var remoteLogProbing = false
+    var remoteLogProbeProgress = 0
+    var remoteLogProbeCompleted = false
+    var remoteLogProbeError: String?
+    var firewallScreenActive = false
+    var firewallPausedForBackground = false
+
+    @ObservationIgnored var remoteTransport: any RemoteTransport = URLSessionRemoteTransport()
+    @ObservationIgnored var remoteClient: RemoteClient?
+    @ObservationIgnored var remotePairingSheet: RemotePairingSheet?
+    @ObservationIgnored var remoteTask: Task<Void, Never>?
+    @ObservationIgnored var remoteRetryTask: Task<Void, Never>?
+    @ObservationIgnored var remoteGeneration = 0
+    @ObservationIgnored var remoteRetryFailures = 0
 
     /// In-app language override; persisted and applied immediately.
     var language: AppLanguage = LanguageStore.stored {
@@ -62,14 +136,14 @@ final class AppModel {
     }
 
     private static let autoRefreshKey = "lease.autoRefresh"
-    private var autoRefreshTask: Task<Void, Never>?
+    var autoRefreshTask: Task<Void, Never>?
     private var leaseFailures = 0
     private var reviewDepth = 0
 
     /// Kept only between a certificate prompt and the retry, so trusting a certificate does not
     /// ask for the password a second time.
     private var attemptPassword: String?
-    private var loggedUsage: [LeaseNetwork: NetworkUsage] = [:]
+    private var loggedUsage: [String: NetworkUsage] = [:]
 
     init() {
         LanguageBundle.apply(LanguageStore.stored)
@@ -89,9 +163,28 @@ final class AppModel {
         #endif
     }
 
+    /// True when the remote IServ mode (not direct, not demo) is selected.
+    var isRemoteMode: Bool {
+        connectionMode == .remote && !isDemo
+    }
+
     /// Signed in, or showing the debug fixture for screenshots and previews.
     var showsLeases: Bool {
-        connection != nil || isDemo
+        connection != nil || isDemo || (isRemoteMode && remoteState == .ready)
+    }
+
+    var remoteMappedVLANs: [RemoteMappedVLAN] {
+        RemoteVLANMapper.map(vlans: remoteSession?.config?.vlans ?? [])
+    }
+
+    /// Network labels shown in pickers. Direct mode has the three managed networks; remote mode
+    /// follows the server VLAN list in order and keeps unknown labels instead of mislabelling them.
+    var availableNetworks: [String] {
+        if isRemoteMode {
+            let mapped = remoteMappedVLANs
+            if !mapped.isEmpty { return mapped.map(\.label) }
+        }
+        return LeaseNetwork.allCases.map(\.rawValue)
     }
 
     var canSubmit: Bool {
@@ -99,6 +192,32 @@ final class AppModel {
             && !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+
+    // MARK: - Mode selection
+
+    func setConnectionMode(_ mode: ConnectionMode) {
+        guard connectionMode != mode else { return }
+        connectionMode = mode
+        RemoteProfileStore.saveMode(mode)
+        remoteGeneration &+= 1
+        remoteTask?.cancel()
+        remoteTask = nil
+        remoteRetryTask?.cancel()
+        remoteRetryTask = nil
+        stopAutoRefresh()
+        firewall.reset()
+        if mode == .remote, !isDemo {
+            Task { [weak self] in
+                await self?.handleModeSwitchToRemote()
+            }
+        }
+    }
+
+    func saveRemoteProfile() {
+        RemoteProfileStore.saveProfile(remoteProfile)
+    }
+
+    // MARK: - Direct connect
 
     func connect() async {
         guard !isConnecting else { return }
@@ -132,7 +251,7 @@ final class AppModel {
                 guard let saved = try CredentialStore.password(
                     origin: origin,
                     username: user,
-                    prompt: L10n.s("Passwort für die Firewall eingeben.")
+                    prompt: L10n.s("Passwort für den TFK Router eingeben.")
                 ) else {
                     errorMessage = L10n.s("Bitte das Passwort eingeben.")
                     return
@@ -224,6 +343,20 @@ final class AppModel {
         reloadInventory()
     }
 
+    /// Ends the current session: direct mode signs out locally (saved password stays); remote
+    /// mode only disconnects this device's OPNsense session (saved credentials stay on IServ).
+    func disconnectAction() async {
+        if isDemo {
+            signOut()
+            return
+        }
+        if isRemoteMode {
+            await disconnectOpnsense()
+        } else {
+            signOut()
+        }
+    }
+
     /// Suspends automatic lease refreshes while a review or write sheet is open.
     func beginReview() {
         reviewDepth += 1
@@ -235,6 +368,9 @@ final class AppModel {
 
     @discardableResult
     func refreshLeases() async -> Bool {
+        if isRemoteMode {
+            return await refreshRemoteLeases()
+        }
         guard let api = connection?.api else { return false }
         guard !isLoadingLeases else { return true }
         isLoadingLeases = true
@@ -250,14 +386,16 @@ final class AppModel {
         }
     }
 
-    private func restartAutoRefresh() {
+    func restartAutoRefresh() {
         autoRefreshTask?.cancel()
         autoRefreshTask = nil
-        guard autoRefreshLeases, connection != nil else { return }
+        guard autoRefreshLeases,
+              connection != nil || (isRemoteMode && remoteState == .ready) else { return }
         autoRefreshTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                if self.reviewDepth > 0 {
+                if self.reviewDepth > 0 || self.remoteBatchRunning
+                    || (self.isRemoteMode && self.remoteState != .ready) {
                     try? await Task.sleep(for: .seconds(5))
                     continue
                 }
@@ -277,31 +415,96 @@ final class AppModel {
         }
     }
 
+    func stopAutoRefresh() {
+        autoRefreshTask?.cancel()
+        autoRefreshTask = nil
+    }
+
     /// Utilisation for one network, or `nil` while no address range is configured.
-    func usage(for network: LeaseNetwork) -> NetworkUsage? {
+    func usage(for network: String) -> NetworkUsage? {
+        if isRemoteMode {
+            return remotePoolItem(for: network)?.usage?.networkUsage
+        }
         guard let range = ranges[network], let leases else { return nil }
         return NetworkUsageCalculator.usage(
             range: range,
-            statics: leases.staticReservations.filter { $0.network == network.rawValue },
-            dynamic: leases.dynamicLeases.filter { $0.network == network.rawValue }
+            statics: leases.staticReservations.filter { $0.network == network },
+            dynamic: leases.dynamicLeases.filter { $0.network == network }
         )
     }
 
-    func saveRanges(_ ranges: [LeaseNetwork: AddressRange]) {
+    func poolSummary(for network: String) -> PoolSummary? {
+        if isRemoteMode {
+            guard let item = remotePoolItem(for: network),
+                  let usage = item.usage?.networkUsage else { return nil }
+            return PoolSummary(
+                start: item.start ?? "",
+                end: item.end ?? "",
+                used: usage.used,
+                capacity: usage.capacity,
+                statics: usage.statics,
+                dynamic: usage.dynamic,
+                clashes: usage.clashes,
+                percent: item.usage?.percent ?? usage.percent,
+                level: usage.level,
+                peakUsed: (item.peak ?? 0) > 0 ? item.peak : nil,
+                peakLabel: item.peakAt
+            )
+        }
+        guard let usage = usage(for: network) else { return nil }
+        let range = ranges[network]
+        let peak = peaks[network]
+        return PoolSummary(
+            start: range?.start.description ?? "",
+            end: range?.end.description ?? "",
+            used: usage.used,
+            capacity: usage.capacity,
+            statics: usage.statics,
+            dynamic: usage.dynamic,
+            clashes: usage.clashes,
+            percent: usage.percent,
+            level: usage.level,
+            peakUsed: (peak?.used ?? 0) > 0 ? peak?.used : nil,
+            peakLabel: peak.map { $0.at.formatted(date: .abbreviated, time: .shortened) }
+        )
+    }
+
+    func peak(for network: String) -> UsagePeak? {
+        if isRemoteMode {
+            guard let item = remotePoolItem(for: network), let peak = item.peak, peak > 0, let label = item.peakAt else {
+                return nil
+            }
+            return UsagePeak(used: peak, at: Self.remotePoolDate(label) ?? Date())
+        }
+        return peaks[network]
+    }
+
+    static func remotePoolDate(_ value: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return formatter.date(from: value)
+    }
+
+    /// Saves address ranges. Direct mode stores them locally; remote mode sends `pools/save`.
+    /// Returns an error message, or `nil` on success.
+    @discardableResult
+    func saveRanges(_ ranges: [String: AddressRange]) async -> String? {
+        if isRemoteMode {
+            return await saveRemoteRanges(ranges)
+        }
         self.ranges = ranges
-        guard let origin = connection?.origin else { return }
+        guard let origin = connection?.origin else { return nil }
         RangeStore.save(ranges, origin: origin)
+        return nil
     }
 
-    func peak(for network: LeaseNetwork) -> UsagePeak? {
-        peaks[network]
-    }
-
-    // MARK: - Inventory
+    // MARK: - Inventory (direct/local)
 
     func reloadInventory() {
-        var loaded: [LeaseNetwork: [InventoryStore.Role: InventoryStore.Source]] = [:]
-        for network in LeaseNetwork.allCases {
+        var loaded: [String: [InventoryStore.Role: InventoryStore.Source]] = [:]
+        for network in LeaseNetwork.allCases.map(\.rawValue) {
             for role in InventoryStore.Role.allCases {
                 guard let source = InventoryStore.load(network: network, role: role) else { continue }
                 loaded[network, default: [:]][role] = source
@@ -313,7 +516,7 @@ final class AppModel {
     func importInventory(
         _ text: String,
         name: String,
-        network: LeaseNetwork,
+        network: String,
         role: InventoryStore.Role
     ) {
         do {
@@ -327,34 +530,38 @@ final class AppModel {
         }
     }
 
-    func clearInventory(network: LeaseNetwork, role: InventoryStore.Role) {
+    func clearInventory(network: String, role: InventoryStore.Role) {
         InventoryStore.remove(network: network, role: role)
         inventory[network]?[role] = nil
         inventoryError = nil
     }
 
-    func inventorySource(for network: LeaseNetwork, role: InventoryStore.Role) -> InventoryStore.Source? {
+    func inventorySource(for network: String, role: InventoryStore.Role) -> InventoryStore.Source? {
         inventory[network]?[role]
     }
 
     /// Reservations currently configured on the appliance, used when no CSV is imported.
-    func liveInventory(for network: LeaseNetwork) -> InventoryStore.Source? {
+    func liveInventory(for network: String) -> InventoryStore.Source? {
         guard let leases, connection != nil || isDemo else { return nil }
         let rows = leases.staticReservations
-            .filter { $0.network == network.rawValue }
+            .filter { $0.network == network }
             .map { InventoryEntry(name: $0.hostname, ip: $0.ip, mac: $0.mac) }
         let host = connection?.origin.host ?? "firewall.schule.de"
         return InventoryStore.Source(name: "OPNsense · \(host)", rows: rows, ignored: [])
     }
 
     /// Imported CSV wins; otherwise the live snapshot stands in for the existing inventory.
-    func existingInventory(for network: LeaseNetwork) -> InventoryStore.Source? {
+    func existingInventory(for network: String) -> InventoryStore.Source? {
         inventorySource(for: network, role: .existing) ?? liveInventory(for: network)
     }
 
     // MARK: - Services
 
     func refreshServices() async {
+        if isRemoteMode {
+            await refreshRemoteServices()
+            return
+        }
         guard let api = connection?.api, !isLoadingServices else { return }
         isLoadingServices = true
         defer { isLoadingServices = false }
@@ -367,9 +574,13 @@ final class AppModel {
     }
 
     func performServiceAction(_ action: ServiceAction, on service: ApplianceService) async {
+        if isRemoteMode {
+            await performRemoteServiceAction(action, on: service)
+            return
+        }
         guard let api = connection?.api, !isActingOnService else {
             if !isActingOnService {
-                serviceMessage = L10n.s("Im Demo-Modus wird nichts auf die Firewall geschrieben.")
+                serviceMessage = L10n.s("Im Demo-Modus wird nichts auf den TFK Router geschrieben.")
             }
             return
         }
@@ -378,7 +589,7 @@ final class AppModel {
             return
         }
         isActingOnService = true
-        serviceMessage = L10n.s("Aktion läuft…")
+        serviceMessage = L10n.s("Wird ausgeführt…")
         defer { isActingOnService = false }
         do {
             try await api.serviceAction(action, id: service.id)
@@ -396,13 +607,13 @@ final class AppModel {
         }
     }
 
-    private static func serviceState(before: Bool, after: Bool) -> String {
+    static func serviceState(before: Bool, after: Bool) -> String {
         let was = before ? L10n.s("läuft") : L10n.s("gestoppt")
         let now = after ? L10n.s("läuft") : L10n.s("gestoppt")
         return "\(was) → \(now)"
     }
 
-    // MARK: - Conversion
+    // MARK: - Conversion (direct/local)
 
     /// Reservation snapshot for conversion reviews. The plugin reports every interface; without
     /// it the three managed networks from the last lease refresh have to do.
@@ -421,7 +632,7 @@ final class AppModel {
 
     func applyReservation(_ change: ReservationChange) async -> Bool {
         guard let api = connection?.api else {
-            writeError = L10n.s("Im Demo-Modus wird nichts auf die Firewall geschrieben.")
+            writeError = L10n.s("Im Demo-Modus wird nichts auf den TFK Router geschrieben.")
             return false
         }
         guard !isWriting else { return false }
@@ -445,10 +656,10 @@ final class AppModel {
     }
 
     /// Existing reservations as leases, for the batch precheck.
-    func existingLeaseRows(for network: LeaseNetwork) -> [Lease] {
+    func existingLeaseRows(for network: String) -> [Lease] {
         (existingInventory(for: network)?.rows ?? []).map {
             Lease(
-                network: network.rawValue,
+                network: network,
                 ip: $0.ip,
                 mac: $0.mac.uppercased(),
                 hostname: $0.name,
@@ -457,15 +668,16 @@ final class AppModel {
         }
     }
 
-    /// Runs a reviewed batch sequentially: stops before the next item when cancelled, on a
-    /// rejected write it continues, and on an uncertain write it stops and refreshes the leases.
+    /// Runs a reviewed batch sequentially (direct mode): stops before the next item when
+    /// cancelled, on a rejected write it continues, and on an uncertain write it stops and
+    /// refreshes the leases.
     func applyBatch(
         _ batch: ReservationBatch,
         baseline: [Lease],
         shouldCancel: () -> Bool = { false }
     ) async -> [String] {
         guard let api = connection?.api else {
-            return [L10n.s("Im Demo-Modus wird nichts auf die Firewall geschrieben.")]
+            return [L10n.s("Im Demo-Modus wird nichts auf den TFK Router geschrieben.")]
         }
         guard !isWriting else { return [] }
         isWriting = true
@@ -475,7 +687,7 @@ final class AppModel {
         do {
             try batch.validate(against: baseline)
         } catch let error as ReservationBatchError {
-            return [L10n.s("Vorprüfung gestoppt: ") + Self.batchMessage(for: error)]
+            return [L10nF("Vorprüfung hat den Stapel gestoppt: {}", Self.batchMessage(for: error))]
         } catch {
             return [Self.message(for: error)]
         }
@@ -483,7 +695,7 @@ final class AppModel {
         var lines: [String] = []
         for (index, change) in changes.enumerated() {
             if shouldCancel() {
-                lines.append(L10n.s("Abgebrochen vor Element") + " \(index + 1) \(L10n.s("von")) \(changes.count).")
+                lines.append(L10nF("Vor Eintrag {} von {} abgebrochen.", "\(index + 1)", "\(changes.count)"))
                 break
             }
             do {
@@ -496,7 +708,7 @@ final class AppModel {
                 lines.append(
                     L10n.s("Unbestätigt") + " · \(Self.describe(change)): "
                         + Self.message(for: error) + " "
-                        + L10n.s("Verbleibende Aktionen übersprungen.") + " (\(remaining))"
+                        + L10nF("{} verbleibende Vorgänge übersprungen.", "\(remaining)")
                 )
                 break
             }
@@ -512,40 +724,41 @@ final class AppModel {
         switch change.path {
         case "add_static_lease": verb = L10n.s("Hinzufügen")
         case "update_static_lease": verb = L10n.s("Aktualisieren")
-        case "del_static_lease": verb = L10n.s("Entfernen")
+        case "del_static_lease": verb = L10n.s("Löschen")
         default: verb = change.path
         }
         return "\(verb) \(change.lease.hostname) · \(change.lease.ip) · \(change.lease.mac)"
     }
 
-    private static func batchMessage(for error: ReservationBatchError) -> String {
+    static func batchMessage(for error: ReservationBatchError) -> String {
         switch error {
         case .staleReservation(let name, let ip):
-            return L10n.s("Reservierung geändert: ") + "\(name) · \(ip). " + L10n.s("Leases aktualisieren und erneut prüfen.")
+            return L10nF("Reservierung geändert: {} · {}. Aktualisieren und erneut prüfen.", name, ip)
         case .duplicateMAC(let mac):
             return L10n.s("Mehrere Reservierungen nutzen") + " \(mac)."
         case .conflict(let name, let key):
-            return "\(name) " + L10n.s("kollidiert mit") + " \(key)."
+            return L10nF("{} steht im Konflikt mit bestehendem {}.", name, key)
         }
     }
 
-    func inventoryRows(for network: LeaseNetwork) -> [InventoryComparisonRow] {
+    func inventoryRows(for network: String) -> [InventoryComparisonRow] {
         let incoming = inventorySource(for: network, role: .incoming)
         let existing = existingInventory(for: network)
         guard incoming != nil || existing != nil else { return [] }
         return InventoryComparison.compare(incoming: incoming?.rows, existing: existing?.rows)
     }
 
-    /// The append-only CSV, once at least one sample has been recorded.
+    /// The append-only CSV, once at least one sample has been recorded (direct mode).
     var usageExportURL: URL? {
-        guard let origin = connection?.origin,
+        guard !isRemoteMode,
+              let origin = connection?.origin,
               let url = UsageLogStore.fileURL(origin: origin),
               FileManager.default.fileExists(atPath: url.path) else { return nil }
         return url
     }
 
     func recordRun(_ lines: [String]) {
-        guard !lines.isEmpty, !isDemo else { return }
+        guard !lines.isEmpty, !isDemo, !isRemoteMode else { return }
         RunLogStore.append(lines)
         runHistory = RunLogStore.load()
     }
@@ -554,7 +767,7 @@ final class AppModel {
         let now = Date()
         var peaks = self.peaks
         var samples: [UsageSample] = []
-        for network in LeaseNetwork.allCases {
+        for network in LeaseNetwork.allCases.map(\.rawValue) {
             guard let usage = usage(for: network) else { continue }
             if let peak = peaks[network] {
                 if usage.used > peak.used {
@@ -565,7 +778,7 @@ final class AppModel {
             }
             if loggedUsage[network] != usage {
                 loggedUsage[network] = usage
-                samples.append(UsageSample(timestamp: now, network: network.rawValue, usage: usage))
+                samples.append(UsageSample(timestamp: now, network: network, usage: usage))
             }
         }
         if peaks != self.peaks {
@@ -614,58 +827,63 @@ final class AppModel {
     }
 
     static func message(for error: Error) -> String {
+        if error is RemoteClientError || error is RemoteProbeError || error is RemoteAddressError
+            || error is MessageError || error is RemoteOperationError
+            || error is PairingCallbackError || error is RemotePairingSheetError {
+            return RemoteErrorText.message(for: error)
+        }
         if error is CancellationError {
             return L10n.s("Abgebrochen.")
         }
         if let error = error as? ApplianceAPIError {
             switch error {
             case .invalidResponse:
-                return L10n.s("Die Firewall hat unerwartet geantwortet.")
+                return L10n.s("Der TFK Router hat unerwartet geantwortet.")
             case .httpStatus(let status):
-                return L10n.s("Die Firewall hat einen HTTP-Fehler gemeldet.") + " (HTTP \(status))"
+                return L10n.s("Der TFK Router hat einen HTTP-Fehler gemeldet.") + " (HTTP \(status))"
             case .loginRejected:
                 return L10n.s("Anmeldung abgelehnt. Benutzername und Passwort prüfen.")
             case .missingOrigin:
-                return L10n.s("Die Firewall hat eine ungültige Weiterleitung geliefert.")
+                return L10n.s("Der TFK Router hat eine ungültige Weiterleitung geliefert.")
             case .sessionExpired:
                 return L10n.s("Sitzung abgelaufen. Bitte erneut anmelden.")
             case .certificateNeedsApproval:
-                return L10n.s("Das Zertifikat der Firewall ist nicht vertraut.")
+                return L10n.s("Das Zertifikat des TFK Routers ist nicht vertraut.")
             }
         }
         if let error = error as? LeaseParserError {
             switch error {
             case .invalidJSON:
-                return L10n.s("Die Firewall hat ungültige Lease-Daten geliefert.")
+                return L10n.s("Der TFK Router hat ungültige Lease-Daten geliefert.")
             case .missingStaticNetwork(let name):
-                return L10n.s("Die Firewall hat ein Netz nicht geliefert.") + " (\(name))"
+                return L10n.s("Der TFK Router hat ein Netz nicht geliefert.") + " (\(name))"
             case .invalidStaticLease:
-                return L10n.s("Die Firewall hat eine unvollständige Reservierung geliefert.")
+                return L10n.s("Der TFK Router hat eine unvollständige Reservierung geliefert.")
             case .missingDynamicRows:
-                return L10n.s("Die Firewall hat keine dynamischen Leases geliefert.")
+                return L10n.s("Der TFK Router hat keine dynamischen Leases geliefert.")
             }
         }
         if error is ServiceParserError {
-            return L10n.s("Die Firewall hat keine Dienstliste geliefert.")
+            return L10n.s("Der TFK Router hat keine Dienstliste geliefert.")
         }
         if let error = error as? SystemLogError {
             switch error {
             case .invalidLogName:
-                return L10n.s("Der Protokollname ist ungültig.")
+                return L10n.s("Der Logname ist ungültig.")
             case .invalidJSON, .missingRows:
-                return L10n.s("Dieses Protokoll kann auf der Firewall nicht gelesen werden.")
+                return L10n.s("Dieses Log kann auf dem TFK Router nicht gelesen werden.")
             }
         }
         if let error = error as? ApplianceWriteError {
             switch error {
             case .rejected(let detail):
-                return L10n.s("Die Firewall hat die Änderung abgelehnt.") + " (\(detail))"
+                return L10n.s("Der TFK Router hat die Änderung abgelehnt.") + " (\(detail))"
             case .uncertain(let detail):
                 return L10n.s("Unklar, ob die Änderung gespeichert wurde. Leases aktualisieren.") + " (\(detail))"
             }
         }
         if error is UpdatesParserError {
-            return L10n.s("Die Firewall hat ungültige Updatedaten geliefert.")
+            return L10n.s("Der TFK Router hat ungültige Updatedaten geliefert.")
         }
         if let error = error as? ReservationBatchError {
             return Self.batchMessage(for: error)
@@ -679,11 +897,11 @@ final class AppModel {
         if let error = error as? ConnectionOriginError {
             switch error {
             case .invalidAddress:
-                return L10n.s("Bitte eine gültige Firewall-Adresse eingeben, zum Beispiel https://firewall.schule.de.")
+                return L10n.s("Bitte eine gültige TFK-Router-Adresse eingeben, zum Beispiel https://tfk-router.schule.de.")
             case .httpsRequired:
                 return L10n.s("Die Adresse muss mit https:// beginnen.")
             case .originOnly:
-                return L10n.s("Nur die Adresse der Firewall eingeben, ohne Pfad, Abfrage oder Zugangsdaten.")
+                return L10n.s("Nur die Adresse des TFK Routers eingeben, ohne Pfad, Abfrage oder Zugangsdaten.")
             }
         }
         if error is SecureStore.StoreError {
@@ -693,9 +911,9 @@ final class AppModel {
             switch error.code {
             case .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .timedOut,
                  .networkConnectionLost, .dnsLookupFailed:
-                return L10n.s("Die Firewall ist nicht erreichbar. Adresse und Netzwerk prüfen.")
+                return L10n.s("Der TFK Router ist nicht erreichbar. Adresse und Netzwerk prüfen.")
             case .serverCertificateUntrusted, .secureConnectionFailed:
-                return L10n.s("Das Zertifikat der Firewall ist nicht vertraut.")
+                return L10n.s("Das Zertifikat des TFK Routers ist nicht vertraut.")
             default:
                 return L10n.s("Die Verbindung ist fehlgeschlagen.")
             }
@@ -708,6 +926,12 @@ extension AppModel {
     /// Opens the app with local sample data for App Review and screenshots. No network requests
     /// are made and no writes reach an appliance.
     func enterDemoMode() {
+        remoteGeneration &+= 1
+        remoteTask?.cancel()
+        remoteTask = nil
+        remoteRetryTask?.cancel()
+        remoteRetryTask = nil
+        remoteClient = nil
         autoRefreshTask?.cancel()
         autoRefreshTask = nil
         firewall.reset()
@@ -732,8 +956,8 @@ extension AppModel {
     /// Sample data for the demo mode, screenshots and previews, never used against a real appliance.
     func loadDemoLeases() {
         ranges = [
-            .green: AddressRange(start: "10.20.0.100", end: "10.20.0.199")!,
-            .byod: AddressRange(start: "10.30.0.100", end: "10.30.0.199")!
+            LeaseNetwork.green.rawValue: AddressRange(start: "10.20.0.100", end: "10.20.0.199")!,
+            LeaseNetwork.byod.rawValue: AddressRange(start: "10.30.0.100", end: "10.30.0.199")!
         ]
         leases = ApplianceLeases(
             staticReservations: [
@@ -751,8 +975,8 @@ extension AppModel {
             ]
         )
         peaks = [
-            .green: UsagePeak(used: 74, at: Date().addingTimeInterval(-86_400 * 12)),
-            .byod: UsagePeak(used: 41, at: Date().addingTimeInterval(-86_400 * 3))
+            LeaseNetwork.green.rawValue: UsagePeak(used: 74, at: Date().addingTimeInterval(-86_400 * 12)),
+            LeaseNetwork.byod.rawValue: UsagePeak(used: 41, at: Date().addingTimeInterval(-86_400 * 3))
         ]
         services = [
             ApplianceService(id: "dhcpd", name: "dhcpd", description: "ISC DHCPv4 server", running: true, locked: true),
@@ -760,7 +984,7 @@ extension AppModel {
             ApplianceService(id: "nginx", name: "nginx", description: "Web server", running: false, locked: false),
             ApplianceService(id: "cron", name: "cron", description: "Scheduled jobs", running: true, locked: false)
         ]
-        inventory[.green] = [
+        inventory[LeaseNetwork.green.rawValue] = [
             .incoming: InventoryStore.Source(
                 name: "inventar-gruenes-netz.csv",
                 rows: [

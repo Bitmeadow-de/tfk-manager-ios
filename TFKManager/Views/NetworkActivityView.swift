@@ -4,8 +4,14 @@ import TFKManagerCore
 struct NetworkActivityView: View {
     @Environment(AppModel.self) private var model
     @State private var expanded: Set<UInt32> = []
+    @State private var expandedRemote: Set<String> = []
+    @State private var remoteReport: RemoteActivityAnalysisResponse?
+    @State private var remoteLoading = false
+    @State private var remoteError: String?
 
     private var firewall: FirewallLogModel { model.firewall }
+    private var isDemo: Bool { model.isDemo }
+    private var isRemote: Bool { model.isRemoteMode }
 
     private var report: NetworkAnalysisReport {
         NetworkAnalysis.analyze(
@@ -15,34 +21,76 @@ struct NetworkActivityView: View {
         )
     }
 
-    private var isDemo: Bool { model.isDemo }
-
     var body: some View {
-        let report = report
         List {
             streamSection
-            insightsSection(report)
-            segmentsSection(report)
-            devicesSection(report)
-            unknownSection(report)
+            if isRemote {
+                remoteContent
+            } else {
+                let report = report
+                localInsightsSection(report)
+                localSegmentsSection(report)
+                localDevicesSection(report)
+                localUnknownSection(report)
+            }
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Netzwerkaktivität")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            if isDemo && firewall.events.isEmpty {
-                firewall.loadDemo()
-            }
-            if model.connection != nil, !firewall.isRunning,
-               firewall.status == .idle || firewall.status == .stopped {
-                if let api = model.connection?.api {
-                    firewall.start(api: api)
+        .toolbar {
+            if isRemote {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        Task { await analyzeRemote() }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .disabled(remoteLoading)
+                    .accessibilityLabel("Aktualisieren")
                 }
             }
         }
+        .refreshable {
+            if isRemote { await analyzeRemote() }
+        }
+        .onAppear {
+            model.firewallScreenActive = true
+            if isDemo && firewall.events.isEmpty {
+                firewall.loadDemo()
+            }
+            if !isDemo, !firewall.isRunning,
+               firewall.status == .idle || firewall.status == .stopped {
+                model.startFirewallLog()
+            }
+        }
+        .task {
+            if isRemote {
+                await analyzeRemote()
+            }
+        }
+        .onDisappear {
+            model.firewallScreenActive = false
+            firewall.stopIfRunning()
+        }
     }
 
-    // MARK: - Sections
+    private func analyzeRemote() async {
+        guard isRemote, !remoteLoading else { return }
+        remoteLoading = true
+        remoteError = nil
+        defer { remoteLoading = false }
+        do {
+            let response = try await model.analyzeRemoteActivity()
+            guard !Task.isCancelled else { return }
+            remoteReport = response
+        } catch is CancellationError {
+            return
+        } catch {
+            remoteError = AppModel.message(for: error)
+        }
+    }
+
+    // MARK: - Stream section
 
     private var streamSection: some View {
         Section {
@@ -58,19 +106,17 @@ struct NetworkActivityView: View {
                         Button {
                             firewall.stop()
                         } label: {
-                            Label("Stream stoppen", systemImage: "stop.fill")
+                            Label(isRemote ? "Abfrage stoppen" : "Stream stoppen", systemImage: "stop.fill")
                         }
                         .buttonStyle(.bordered)
                     } else {
                         Button {
-                            if let api = model.connection?.api {
-                                firewall.start(api: api)
-                            }
+                            model.startFirewallLog()
                         } label: {
-                            Label("Live-Stream starten", systemImage: "play.fill")
+                            Label(isRemote ? "Abfrage starten" : "Live-Stream starten", systemImage: "play.fill")
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(model.connection == nil)
+                        .disabled(isRemote ? !model.isRemoteMode : model.connection == nil)
                     }
                 }
             }
@@ -82,20 +128,28 @@ struct NetworkActivityView: View {
             }
         } footer: {
             if isDemo {
-                Text("Im Demo-Modus werden lokale Beispieldaten ausgewertet, ohne Verbindung zur Firewall.")
+                Text("Im Demo-Modus werden lokale Beispieldaten ausgewertet, ohne Verbindung zum TFK Router.")
+            } else if isRemote {
+                Text("Im Remote-Modus werden TFK-Router-Ereignisse in kurzen Abständen abgefragt statt über einen Live-Stream.")
             } else {
                 Text(verbatim: "\(L10n.s("Ausgewertete Ereignisse")): \(report.observedEvents) · \(L10n.s("Neueste zuerst im Firewall-Log"))")
             }
         }
     }
 
+    // MARK: - Local analysis (direct/demo)
+
     @ViewBuilder
-    private func insightsSection(_ report: NetworkAnalysisReport) -> some View {
+    private func localInsightsSection(_ report: NetworkAnalysisReport) -> some View {
         let topUnknown = report.unknownAddresses.first
         if let topUnknown, topUnknown.blocked >= 5 {
             Section {
                 Label {
-                    Text(verbatim: "\(L10n.s("Unbekannte private Adresse")) \(topUnknown.ip) \(L10n.s("erschien in")) \(topUnknown.blocked) \(L10n.s("blockierten Ereignissen."))")
+                    Text(L10nF(
+                        "Unbekannte private Adresse {} tauchte in {} blockierten Ereignissen auf.",
+                        topUnknown.ip.description,
+                        "\(topUnknown.blocked)"
+                    ))
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill")
                 }
@@ -104,29 +158,28 @@ struct NetworkActivityView: View {
             }
         }
         Section {
-            Text(verbatim: "\(report.inactiveStaticCount) \(L10n.s("statische Geräte ohne beobachtete Firewall-Aktivität"))")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            Text(L10nF(
+                "{} statische Geräte ohne beobachtete TFK-Router-Aktivität",
+                "\(report.inactiveStaticCount)"
+            ))
+            .font(.footnote)
+            .foregroundStyle(.secondary)
         }
     }
 
-    private func segmentsSection(_ report: NetworkAnalysisReport) -> some View {
-        Section("Segmentstatus") {
+    private func localSegmentsSection(_ report: NetworkAnalysisReport) -> some View {
+        Section("Zustand der Segmente") {
             ForEach(report.segments) { segment in
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(segmentTitle(segment))
-                            .font(.subheadline.weight(.medium))
-                        Spacer()
-                        if segment.blocks > 0 {
-                            Text(verbatim: "\(segment.blocks) \(L10n.s("blockiert"))")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.red)
-                        }
-                    }
-                    Text(verbatim: "\(segment.active) \(L10n.s("von")) \(segment.known) \(L10n.s("aktiv")) · \(L10n.s("Risiko")) ⌀ \(segment.averageRisk)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(L10nF(
+                        "{} · {} von {} aktiv · {} Blockierungen · durchschnittliches Risiko {}",
+                        segmentTitle(segment),
+                        "\(segment.active)",
+                        "\(segment.known)",
+                        "\(segment.blocks)",
+                        "\(segment.averageRisk)"
+                    ))
+                    .font(.subheadline)
                 }
                 .padding(.vertical, 1)
             }
@@ -134,7 +187,7 @@ struct NetworkActivityView: View {
     }
 
     @ViewBuilder
-    private func devicesSection(_ report: NetworkAnalysisReport) -> some View {
+    private func localDevicesSection(_ report: NetworkAnalysisReport) -> some View {
         Section {
             if report.activeDevices.isEmpty {
                 Text("Noch keine Geräteaktivität beobachtet.")
@@ -146,7 +199,7 @@ struct NetworkActivityView: View {
                 }
             }
         } header: {
-            Text(verbatim: "\(L10n.s("Geräte nach Risiko")) (\(report.activeDevices.count))")
+            Text(L10nF("Geräte nach Risiko ({})", "\(report.activeDevices.count)"))
         }
     }
 
@@ -181,8 +234,18 @@ struct NetworkActivityView: View {
 
             if isExpanded {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: "\(L10n.s("Segment:")) \(segmentTitle(report.segments[device.segment])) · \(device.mac.isEmpty ? "–" : device.mac) · \(confidenceLabel(device.confidence))")
-                    Text(verbatim: "\(device.passed) \(L10n.s("durchgelassen")) · \(device.blocked) \(L10n.s("blockiert")) · \(L10n.s("zuletzt")) \(device.lastSeen)")
+                    Text(L10nF(
+                        "{} · {} · Identitätssicherheit {}",
+                        segmentTitle(report.segments[device.segment]),
+                        device.mac.isEmpty ? "–" : device.mac,
+                        confidenceLabel(device.confidence)
+                    ))
+                    Text(L10nF(
+                        "{} erlaubt · {} blockiert · zuletzt gesehen {}",
+                        "\(device.passed)",
+                        "\(device.blocked)",
+                        device.lastSeen
+                    ))
                     if !device.blockedDestinations.isEmpty {
                         Text(L10n.s("Blockierte Ziele") + ":")
                             .fontWeight(.medium)
@@ -193,7 +256,7 @@ struct NetworkActivityView: View {
                             Text(verbatim: "• \(peer.key) · \(peer.value)×")
                         }
                     }
-                    Text(verbatim: "\(L10n.s("Firewall-Belege:")) \(device.blocked) × 6 \(L10n.s("Punkte"))")
+                    Text(L10nF("TFK-Router-Nachweis: {} Blockierungen × 6 Punkte", "\(device.blocked)"))
                         .foregroundStyle(.secondary)
                 }
                 .font(.caption)
@@ -205,18 +268,199 @@ struct NetworkActivityView: View {
     }
 
     @ViewBuilder
-    private func unknownSection(_ report: NetworkAnalysisReport) -> some View {
+    private func localUnknownSection(_ report: NetworkAnalysisReport) -> some View {
         if !report.unknownAddresses.isEmpty {
             Section("Unbekannte private Adressen") {
                 ForEach(report.unknownAddresses.prefix(12)) { address in
-                    HStack {
-                        Text(address.ip.description)
-                            .font(.caption.monospaced())
-                        Spacer()
-                        Text(verbatim: "\(address.passed) \(L10n.s("durchgelassen")) · \(address.blocked) \(L10n.s("blockiert"))")
+                    Text(L10nF(
+                        "{} · {} erlaubt · {} blockiert",
+                        address.ip.description,
+                        "\(address.passed)",
+                        "\(address.blocked)"
+                    ))
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    // MARK: - Remote analysis (server `activity/analyze`)
+
+    @ViewBuilder
+    private var remoteContent: some View {
+        if remoteLoading && remoteReport == nil {
+            Section {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Bestand wird geladen…")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        if let error = remoteError, !error.isEmpty {
+            Section {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                Button("Erneut versuchen") {
+                    Task { await analyzeRemote() }
+                }
+            }
+        }
+        if let analysis = remoteReport {
+            if let warning = analysis.unknownWarning, !warning.isEmpty {
+                Section {
+                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
+            }
+            Section {
+                Text(L10nF(
+                    "{} statische Geräte ohne beobachtete TFK-Router-Aktivität",
+                    "\(analysis.inactiveStatic ?? 0)"
+                ))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+            remoteSegmentsSection(analysis)
+            remoteDevicesSection(analysis)
+            remoteUnknownSection(analysis)
+        } else if !remoteLoading && remoteError == nil {
+            Section {
+                Text("Noch keine Geräteaktivität beobachtet.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func remoteSegmentsSection(_ analysis: RemoteActivityAnalysisResponse) -> some View {
+        Section("Zustand der Segmente") {
+            let segments = analysis.segments ?? []
+            if segments.isEmpty {
+                Text("Noch keine Geräteaktivität beobachtet.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                    Text(L10nF(
+                        "{} · {} von {} aktiv · {} Blockierungen · durchschnittliches Risiko {}",
+                        segment.label ?? "–",
+                        "\(segment.active ?? 0)",
+                        "\(segment.known ?? 0)",
+                        "\(segment.blocks ?? 0)",
+                        "\(segment.avgRisk ?? 0)"
+                    ))
+                    .font(.subheadline)
+                    .padding(.vertical, 1)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func remoteDevicesSection(_ analysis: RemoteActivityAnalysisResponse) -> some View {
+        let devices = analysis.devices ?? []
+        Section {
+            if devices.isEmpty {
+                Text("Noch keine Geräteaktivität beobachtet.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(devices) { device in
+                    remoteDeviceRow(device)
+                }
+            }
+        } header: {
+            Text(L10nF("Geräte nach Risiko ({})", "\(devices.count)"))
+        }
+    }
+
+    private func remoteDeviceRow(_ device: RemoteActivityDevice) -> some View {
+        let isExpanded = expandedRemote.contains(device.id)
+        let risk = device.risk ?? 0
+        let displayName: String = {
+            if let name = device.name, !name.isEmpty { return name }
+            if let mac = device.mac, !mac.isEmpty { return mac }
+            return device.ip ?? "–"
+        }()
+        return VStack(alignment: .leading, spacing: 4) {
+            Button {
+                if isExpanded { expandedRemote.remove(device.id) } else { expandedRemote.insert(device.id) }
+            } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(displayName)
+                            .font(.subheadline.weight(.medium))
+                        Text(verbatim: "\(device.ip ?? "–") · \(device.segmentLabel ?? "–")")
                             .font(.caption)
+                            .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
+                    Spacer(minLength: 8)
+                    Text(verbatim: "\(L10n.s("Risiko")) \(risk)")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(riskColor(risk).opacity(0.15), in: Capsule())
+                        .foregroundStyle(riskColor(risk))
+                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .buttonStyle(.plain)
+
+            if isExpanded {
+                VStack(alignment: .leading, spacing: 3) {
+                    let mac = device.mac?.isEmpty == false ? device.mac! : "–"
+                    let confidence = remoteConfidenceLabel(device.confidence)
+                    Text(L10nF(
+                        "{} · {} · Identitätssicherheit {}",
+                        device.segmentLabel ?? "–",
+                        mac,
+                        confidence
+                    ))
+                    Text(L10nF(
+                        "{} erlaubt · {} blockiert · zuletzt gesehen {}",
+                        "\(device.pass ?? 0)",
+                        "\(device.block ?? 0)",
+                        device.last ?? "–"
+                    ))
+                    if let destinations = device.destinations, !destinations.isEmpty {
+                        Text(L10n.s("Blockierte Ziele") + ":")
+                            .fontWeight(.medium)
+                        let sorted = destinations.sorted { ($0.count ?? 0) > ($1.count ?? 0) }
+                        ForEach(Array(sorted.prefix(5).enumerated()), id: \.offset) { _, destination in
+                            Text(verbatim: "• \(destination.ip ?? "–") · \(destination.count ?? 0)×")
+                        }
+                    }
+                }
+                .font(.caption)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 2)
+            }
+        }
+        .padding(.vertical, 1)
+    }
+
+    @ViewBuilder
+    private func remoteUnknownSection(_ analysis: RemoteActivityAnalysisResponse) -> some View {
+        let unknown = analysis.unknown ?? []
+        if !unknown.isEmpty {
+            Section("Unbekannte private Adressen") {
+                ForEach(unknown.prefix(12)) { address in
+                    Text(L10nF(
+                        "{} · {} erlaubt · {} blockiert",
+                        address.ip ?? "–",
+                        "\(address.pass ?? 0)",
+                        "\(address.block ?? 0)"
+                    ))
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
                 }
             }
         }
@@ -228,10 +472,16 @@ struct NetworkActivityView: View {
         if isDemo { return L10n.s("Demo-Daten") }
         switch firewall.status {
         case .idle: return L10n.s("Noch nicht gestartet.")
-        case .connecting: return L10n.s("Verbindung wird hergestellt…")
-        case .streaming: return L10n.s("Live")
-        case .retrying(let seconds, _): return L10n.s("Neuer Versuch in") + " \(seconds) s"
-        case .stale: return L10n.s("Keine neuen Ereignisse, Verbindung wird erneuert…")
+        case .connecting: return isRemote ? L10n.s("Abfrage läuft") : L10n.s("Verbinde…")
+        case .streaming: return isRemote ? L10n.s("Abfrage läuft") : L10n.s("Live")
+        case .retrying(let seconds, _):
+            return isRemote
+                ? L10nF("TFK-Router-Abfrage fehlgeschlagen. Neuer Versuch in {} s.", "\(seconds)")
+                : L10n.s("Neuer Versuch in") + " \(seconds) s"
+        case .stale:
+            return isRemote
+                ? L10n.s("Keine neuen TFK-Router-Ereignisse empfangen.")
+                : L10n.s("TFK-Router-Stream veraltet")
         case .stopped: return L10n.s("Gestoppt")
         case .failed(let reason): return reason
         }
@@ -260,9 +510,18 @@ struct NetworkActivityView: View {
 
     private func confidenceLabel(_ confidence: IdentityConfidence) -> String {
         switch confidence {
-        case .high: L10n.s("hohe Identitätssicherheit")
-        case .medium: L10n.s("mittlere Identitätssicherheit")
-        case .low: L10n.s("geringe Identitätssicherheit")
+        case .high: L10n.s("hoch")
+        case .medium: L10n.s("mittel")
+        case .low: L10n.s("niedrig")
+        }
+    }
+
+    private func remoteConfidenceLabel(_ confidence: String?) -> String {
+        switch confidence?.lowercased() {
+        case "high": L10n.s("hoch")
+        case "medium": L10n.s("mittel")
+        case "low": L10n.s("niedrig")
+        default: "–"
         }
     }
 

@@ -6,6 +6,7 @@ struct RootView: View {
     @State private var morePath: [AppCategory] = []
     @State private var sidebarSelection: AppCategory? = .liveLeases
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -32,7 +33,27 @@ struct RootView: View {
         .environment(model)
         .environment(\.locale, model.language.locale)
         .id(model.language)
-        .task { applyDebugCategory() }
+        .task {
+            await model.onLaunch()
+            applyDebugCategory()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active:
+                Task { await model.handleForeground() }
+            case .background, .inactive:
+                model.handleBackground()
+            @unknown default:
+                break
+            }
+        }
+        .sheet(item: Binding(
+            get: { model.remoteBatchSheetActive ? nil : model.remoteResumePrompt },
+            set: { model.remoteResumePrompt = $0 }
+        )) { flag in
+            RemoteBatchResumeView(flag: flag)
+                .environment(model)
+        }
     }
 
     private func applyDebugCategory() {

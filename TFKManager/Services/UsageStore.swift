@@ -8,30 +8,25 @@ struct UsagePeak: Codable, Equatable {
 }
 
 enum PeakStore {
-    static func load(origin: URL) -> [LeaseNetwork: UsagePeak] {
+    static func load(origin: URL) -> [String: UsagePeak] {
         guard let data = UserDefaults.standard.data(forKey: key(origin)),
               let stored = try? JSONDecoder().decode([String: UsagePeak].self, from: data) else {
             return [:]
         }
-        var peaks: [LeaseNetwork: UsagePeak] = [:]
-        for (label, peak) in stored {
-            guard let network = LeaseNetwork(rawValue: label) else { continue }
-            peaks[network] = peak
-        }
-        return peaks
+        return stored
     }
 
-    static func save(_ peaks: [LeaseNetwork: UsagePeak], origin: URL) {
-        var stored: [String: UsagePeak] = [:]
-        for (network, peak) in peaks {
-            stored[network.rawValue] = peak
-        }
-        guard let data = try? JSONEncoder().encode(stored) else { return }
+    static func save(_ peaks: [String: UsagePeak], origin: URL) {
+        guard let data = try? JSONEncoder().encode(peaks) else { return }
         UserDefaults.standard.set(data, forKey: key(origin))
     }
 
+    private static func key(_ origin: String) -> String {
+        "peaks.\(origin)"
+    }
+
     private static func key(_ origin: URL) -> String {
-        "peaks.\(origin.absoluteString)"
+        key(origin.absoluteString)
     }
 }
 

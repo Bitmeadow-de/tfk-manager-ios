@@ -8,6 +8,7 @@ struct FirewallLogView: View {
     private var log: FirewallLogModel { model.firewall }
 
     private var isDemo: Bool { model.isDemo }
+    private var isRemote: Bool { model.isRemoteMode }
 
     private var visibleEvents: [FirewallEvent] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -23,12 +24,17 @@ struct FirewallLogView: View {
             eventsSection
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Firewall-Log")
+        .navigationTitle("TFK-Router-Log")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
+            model.firewallScreenActive = true
             if isDemo && log.events.isEmpty {
                 log.loadDemo()
             }
+        }
+        .onDisappear {
+            model.firewallScreenActive = false
+            log.stopIfRunning()
         }
     }
 
@@ -66,19 +72,17 @@ struct FirewallLogView: View {
                         Button {
                             log.stop()
                         } label: {
-                            Label("Stream stoppen", systemImage: "stop.fill")
+                            Label(isRemote ? "Abfrage stoppen" : "Stream stoppen", systemImage: "stop.fill")
                         }
                         .buttonStyle(.bordered)
                     } else {
                         Button {
-                            if let api = model.connection?.api {
-                                log.start(api: api)
-                            }
+                            model.startFirewallLog()
                         } label: {
-                            Label("Live-Stream starten", systemImage: "play.fill")
+                            Label(isRemote ? "Abfrage starten" : "Live-Stream starten", systemImage: "play.fill")
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(model.connection == nil)
+                        .disabled(isRemote ? !model.isRemoteMode : model.connection == nil)
                     }
                 }
                 Spacer()
@@ -90,19 +94,25 @@ struct FirewallLogView: View {
                             log.clear()
                         }
                     } label: {
-                        Label("Leeren", systemImage: "trash")
+                        Label("Log leeren", systemImage: "trash")
                     }
                     .buttonStyle(.bordered)
                 }
             }
             .font(.footnote)
         } footer: {
-            if isDemo {
-                Text("Im Demo-Modus werden lokale Beispieldaten angezeigt, ohne Verbindung zur Firewall.")
-            } else if model.connection == nil {
-                Text("Für das Live-Log ist eine direkte Verbindung zur Firewall nötig.")
-            } else {
-                Text(verbatim: "\(log.events.count) / \(FirewallLogModel.limit) · \(L10n.s("insgesamt")) \(log.total)")
+            VStack(alignment: .leading, spacing: 4) {
+                if isDemo {
+                    Text("Im Demo-Modus werden lokale Beispieldaten angezeigt, ohne Verbindung zum TFK Router.")
+                } else if isRemote {
+                    Text("Im Remote-Modus werden TFK-Router-Ereignisse in kurzen Abständen abgefragt statt über einen Live-Stream.")
+                    Text("Ereignisse werden etwa alle 3 Sekunden abgefragt; zwischen zwei Abfragen können Ereignisse fehlen.")
+                } else if model.connection == nil {
+                    Text("Für das Live-Log ist eine direkte Verbindung zum TFK Router nötig.")
+                }
+                if !isDemo {
+                    Text(verbatim: "\(log.events.count) / \(FirewallLogModel.limit) · \(L10n.s("insgesamt")) \(log.total)")
+                }
             }
         }
     }
@@ -118,7 +128,7 @@ struct FirewallLogView: View {
                 }
             }
             .pickerStyle(.segmented)
-            TextField("Ereignisse durchsuchen", text: $query)
+            TextField("TFK-Router-Ereignisse suchen", text: $query)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
         }
@@ -128,11 +138,11 @@ struct FirewallLogView: View {
     private var eventsSection: some View {
         Section {
             if log.events.isEmpty {
-                Text("Noch keine Ereignisse.")
+                Text("Noch keine TFK-Router-Ereignisse.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else if visibleEvents.isEmpty {
-                Text("Keine Ereignisse passen zu diesen Filtern.")
+                Text("Keine Ereignisse entsprechen diesen Filtern.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else {
@@ -196,10 +206,16 @@ struct FirewallLogView: View {
         if isDemo { return L10n.s("Demo-Daten") }
         switch log.status {
         case .idle: return L10n.s("Noch nicht gestartet.")
-        case .connecting: return L10n.s("Verbindung wird hergestellt…")
-        case .streaming: return L10n.s("Live")
-        case .retrying(let seconds, _): return L10n.s("Neuer Versuch in") + " \(seconds) s"
-        case .stale: return L10n.s("Keine neuen Ereignisse, Verbindung wird erneuert…")
+        case .connecting: return isRemote ? L10n.s("Abfrage läuft") : L10n.s("Verbinde…")
+        case .streaming: return isRemote ? L10n.s("Abfrage läuft") : L10n.s("Live")
+        case .retrying(let seconds, _):
+            return isRemote
+                ? L10nF("TFK-Router-Abfrage fehlgeschlagen. Neuer Versuch in {} s.", "\(seconds)")
+                : L10n.s("Neuer Versuch in") + " \(seconds) s"
+        case .stale:
+            return isRemote
+                ? L10n.s("Keine neuen TFK-Router-Ereignisse empfangen.")
+                : L10n.s("TFK-Router-Stream veraltet")
         case .stopped: return L10n.s("Gestoppt")
         case .failed(let reason): return reason
         }
@@ -218,17 +234,17 @@ struct FirewallLogView: View {
     private func filterLabel(_ filter: FirewallLogFilter) -> String {
         switch filter {
         case .all: L10n.s("Alle")
-        case .pass: L10n.s("Pass")
-        case .block: L10n.s("Block")
-        case .redirect: L10n.s("Redirect")
+        case .pass: L10n.s("Erlaubt")
+        case .block: L10n.s("Blockiert")
+        case .redirect: L10n.s("Umgeleitet")
         }
     }
 
     private func actionLabel(_ action: String) -> String {
         switch action {
-        case "pass": L10n.s("Pass")
-        case "block", "drop": L10n.s("Block")
-        case "rdr": L10n.s("Redirect")
+        case "pass": L10n.s("Erlaubt")
+        case "block", "drop": L10n.s("Blockiert")
+        case "rdr": L10n.s("Umgeleitet")
         default: action
         }
     }

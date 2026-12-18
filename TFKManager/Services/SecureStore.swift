@@ -77,6 +77,30 @@ struct SecureStore {
         }
     }
 
+    /// Remote tokens live in a non-biometric item available after the first unlock, never behind
+    /// `userPresence`, so background refresh never prompts and tokens are not in UserDefaults.
+    static func readToken(_ account: String) throws -> Data? {
+        try read(account)
+    }
+
+    /// Replaces the token envelope in place (or adds it), so a rotated pair is written as one item.
+    static func writeToken(_ data: Data, account: String) throws {
+        let query = baseQuery(account)
+        let attributes: [String: Any] = [
+            kSecValueData as String: data
+        ]
+        let updateStatus = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if updateStatus == errSecSuccess { return }
+        guard updateStatus == errSecItemNotFound else {
+            throw StoreError.keychain(updateStatus)
+        }
+        var item = query
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let addStatus = SecItemAdd(item as CFDictionary, nil)
+        guard addStatus == errSecSuccess else { throw StoreError.keychain(addStatus) }
+    }
+
     private static func baseQuery(_ account: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,

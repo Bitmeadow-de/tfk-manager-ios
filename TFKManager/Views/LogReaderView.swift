@@ -18,6 +18,7 @@ struct LogReaderView: View {
     @State private var exportURL: URL?
 
     private var scansAll: Bool { SystemLogCatalog.scansAll(log) }
+    private var isRemote: Bool { model.isRemoteMode }
 
     private var filteredRows: [LogEntry] {
         guard scansAll, !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -37,9 +38,40 @@ struct LogReaderView: View {
         return rows.count == rowCount
     }
 
+    private var remoteLogs: [String] {
+        model.remoteLogSortedNames()
+    }
+
+    private var remoteReadableCount: Int {
+        SystemLogCatalog.names.count { name in
+            switch model.remoteLogProbes[name] ?? .unchecked {
+            case .readable, .empty: true
+            case .unreadable, .unchecked: false
+            }
+        }
+    }
+
+    private var remoteProbeCounts: (readable: Int, empty: Int, unreadable: Int) {
+        var readable = 0
+        var empty = 0
+        var unreadable = 0
+        for name in SystemLogCatalog.names {
+            switch model.remoteLogProbes[name] ?? .unchecked {
+            case .readable: readable += 1
+            case .empty: empty += 1
+            case .unreadable: unreadable += 1
+            case .unchecked: break
+            }
+        }
+        return (readable, empty, unreadable)
+    }
+
     var body: some View {
         List {
             controlsSection
+            if isRemote {
+                probeSection
+            }
             if let statusMessage {
                 Section {
                     Label(statusMessage, systemImage: "info.circle.fill")
@@ -54,15 +86,49 @@ struct LogReaderView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .task {
-            await load(page: 1)
+            if isRemote {
+                if !model.remoteLogProbeCompleted && !model.remoteLogProbing {
+                    await model.probeRemoteLogs()
+                }
+                selectFirstAvailableRemoteLog()
+                if remoteReadableCount > 0 && !model.remoteLogIsUnreadable(log) {
+                    await load(page: 1)
+                }
+            } else {
+                await load(page: 1)
+            }
         }
         .task(id: autoRefresh) {
             guard autoRefresh else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(10))
                 guard !Task.isCancelled else { break }
+                if isRemote && (model.remoteLogIsUnreadable(log) || remoteReadableCount == 0) { continue }
                 await load(page: 1)
             }
+        }
+    }
+
+    private func selectFirstAvailableRemoteLog() {
+        guard isRemote else { return }
+        if model.remoteLogIsUnreadable(log) || (model.remoteLogProbes[log] ?? .unchecked) == .unchecked {
+            let sorted = remoteLogs
+            if let first = sorted.first(where: { !model.remoteLogIsUnreadable($0) }) {
+                if first != log {
+                    log = first
+                }
+            }
+        }
+    }
+
+    private func remoteLogTitle(_ name: String) -> String {
+        switch model.remoteLogProbes[name] ?? .unchecked {
+        case .empty:
+            return "\(name) (\(L10n.s("Leer")))"
+        case .unreadable:
+            return "\(name) · \(L10n.s("Nicht lesbar"))"
+        case .readable, .unchecked:
+            return name
         }
     }
 
@@ -70,16 +136,39 @@ struct LogReaderView: View {
 
     private var controlsSection: some View {
         Section {
-            Picker("Protokoll", selection: $log) {
-                ForEach(SystemLogCatalog.names, id: \.self) { name in
-                    Text(name).tag(name)
+            if isRemote {
+                Menu {
+                    ForEach(remoteLogs, id: \.self) { name in
+                        Button {
+                            selectRemoteLog(name)
+                        } label: {
+                            Text(remoteLogTitle(name))
+                        }
+                        .disabled(model.remoteLogIsUnreadable(name))
+                    }
+                } label: {
+                    HStack {
+                        Text("Log")
+                        Spacer()
+                        Text(remoteLogTitle(log))
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
-            }
-            .onChange(of: log) { _, _ in
-                page = 1
-                rows = []
-                total = nil
-                Task { await load(page: 1) }
+            } else {
+                Picker("Log", selection: $log) {
+                    ForEach(SystemLogCatalog.names, id: \.self) { name in
+                        Text(name).tag(name)
+                    }
+                }
+                .onChange(of: log) { _, _ in
+                    page = 1
+                    rows = []
+                    total = nil
+                    Task { await load(page: 1) }
+                }
             }
 
             Picker("Schweregrad", selection: $severityIndex) {
@@ -124,10 +213,76 @@ struct LogReaderView: View {
             }
         } footer: {
             if scansAll {
-                Text("Die Firewall würde für eine Suche in diesem Protokoll die ganze Datei durchsuchen und läuft in ein Zeitlimit. Deshalb werden nur die geladenen Zeilen gefiltert.")
+                Text("Die Suche in diesem Log auf dem TFK Router dauert zu lange, daher wird nur die geladene Seite gefiltert.")
             } else {
-                Text("Der Suchbegriff wird auf der Firewall gesucht.")
+                Text("Wird beim Laden des Logs auf dem TFK Router gesucht.")
             }
+        }
+    }
+
+    private func selectRemoteLog(_ name: String) {
+        guard !model.remoteLogIsUnreadable(name) else { return }
+        guard name != log else { return }
+        log = name
+        page = 1
+        rows = []
+        total = nil
+        statusMessage = nil
+        exportURL = nil
+        Task { await load(page: 1) }
+    }
+
+    @ViewBuilder
+    private var probeSection: some View {
+        Section {
+            if model.remoteLogProbing {
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(L10nF(
+                        "Logzugriff wird geprüft ({}/{})…",
+                        "\(model.remoteLogProbeProgress)",
+                        "\(SystemLogCatalog.names.count)"
+                    ))
+                    .font(.footnote)
+                }
+            } else {
+                let counts = remoteProbeCounts
+                Text(L10nF(
+                    "{} lesbar · {} leer · {} nicht lesbar",
+                    "\(counts.readable)",
+                    "\(counts.empty)",
+                    "\(counts.unreadable)"
+                ))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                if model.remoteLogProbeCompleted && remoteReadableCount == 0 {
+                    Text("Dieses Konto kann keine Logdateien lesen.")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
+                if let error = model.remoteLogProbeError, !error.isEmpty {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
+                Button {
+                    Task {
+                        await model.probeRemoteLogs()
+                        selectFirstAvailableRemoteLog()
+                        if remoteReadableCount > 0 && !model.remoteLogIsUnreadable(log) {
+                            await load(page: 1)
+                        }
+                    }
+                } label: {
+                    Label(
+                        model.remoteLogProbeCompleted ? "Zugriff erneut prüfen" : "Zugriff prüfen",
+                        systemImage: "checkmark.shield"
+                    )
+                }
+            }
+        } footer: {
+            Text("Die Zugriffsprüfung liest pro Log eine Zeile, nacheinander.")
         }
     }
 
@@ -136,12 +291,16 @@ struct LogReaderView: View {
             if rows.isEmpty && isLoading {
                 HStack(spacing: 8) {
                     ProgressView()
-                    Text("Protokoll wird geladen…")
+                    Text("Wird geladen…")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+            } else if isRemote && model.remoteLogProbeCompleted && remoteReadableCount == 0 {
+                Text("Keine Logeinträge geladen.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             } else if filteredRows.isEmpty {
-                Text(scansAll && !search.isEmpty ? L10n.s("Keine geladenen Zeilen passen zum Filter.") : L10n.s("Keine Protokolleinträge geladen."))
+                Text(scansAll && !search.isEmpty ? L10n.s("Keine geladenen Zeilen passen zum Filter.") : L10n.s("Keine Logeinträge geladen."))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else {
@@ -186,18 +345,18 @@ struct LogReaderView: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             if let exportURL {
                 ShareLink(item: exportURL) {
-                    Label("Protokoll exportieren", systemImage: "square.and.arrow.up")
+                    Label("CSV exportieren…", systemImage: "square.and.arrow.up")
                 }
             }
             Menu {
                 Button("Neu laden", systemImage: "arrow.clockwise") {
                     Task { await load(page: page) }
                 }
-                Button("Vorherige Seite", systemImage: "chevron.backward") {
-                    Task { await load(page: 1) }
+                Button("◀ Zurück", systemImage: "chevron.backward") {
+                    Task { await load(page: max(page - 1, 1)) }
                 }
                 .disabled(page <= 1 || isLoading)
-                Button("Nächste Seite", systemImage: "chevron.forward") {
+                Button("Weiter ▶", systemImage: "chevron.forward") {
                     Task { await load(page: page + 1) }
                 }
                 .disabled(!hasNext || isLoading)
@@ -218,8 +377,41 @@ struct LogReaderView: View {
             writeExport()
             return
         }
+        if isRemote {
+            guard !model.remoteLogIsUnreadable(log) else {
+                rows = []
+                total = nil
+                statusMessage = nil
+                exportURL = nil
+                return
+            }
+            guard !isLoading else { return }
+            isLoading = true
+            defer { isLoading = false }
+            let severity = severityIndex == 0 ? "" : SystemLogCatalog.severities[severityIndex]
+            do {
+                let reply = try await model.loadRemoteLog(
+                    log,
+                    page: target,
+                    count: rowCount,
+                    severity: severity,
+                    search: search
+                )
+                rows = reply.entries
+                total = reply.total
+                page = target
+                loadedPages = target
+                statusMessage = nil
+                writeExport()
+            } catch is CancellationError {
+                return
+            } catch {
+                statusMessage = AppModel.message(for: error)
+            }
+            return
+        }
         guard let api = model.connection?.api else {
-            statusMessage = L10n.s("Zum Lesen der Protokolle ist eine direkte Verbindung zur Firewall nötig.")
+            statusMessage = L10n.s("Zum Lesen der Logs ist eine direkte Verbindung zum TFK Router nötig.")
             return
         }
         guard !isLoading else { return }
@@ -257,8 +449,8 @@ struct LogReaderView: View {
     }
 
     private func severityLabel(_ value: String) -> String {
-        guard value != "any" else { return L10n.s("Beliebig") }
-        return value
+        guard value == "any" else { return value }
+        return L10n.s("alle")
     }
 
     private static let demoEntries: [LogEntry] = [

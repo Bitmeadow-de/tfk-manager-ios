@@ -12,7 +12,7 @@ struct CertificateTrustView: View {
                     Text(pending.origin.absoluteString)
                         .textSelection(.enabled)
                 } header: {
-                    Text("Firewall")
+                    Text("TFK Router")
                 }
 
                 Section {
@@ -26,7 +26,7 @@ struct CertificateTrustView: View {
                 }
 
                 Section {
-                    Text("Die Firewall verwendet ein selbstsigniertes Zertifikat. Nur vertrauen, wenn die Adresse zu Ihrer Schule gehört.")
+                    Text("Der TFK Router verwendet ein selbstsigniertes Zertifikat. Nur vertrauen, wenn die Adresse zu Ihrer Schule gehört.")
                 }
 
                 Section {

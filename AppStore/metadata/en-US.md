@@ -9,7 +9,7 @@
 
 ## Description
 
-TFK Manager is the mobile dashboard for the OPNsense firewall at your school.
+TFK Manager is the mobile dashboard for the TFK Router at your school.
 
 See all DHCP static reservations and dynamic leases for the “Grünes Netz”, BYOD and Peripherie networks at a glance – with address-range utilisation, peak history, reservation conflicts and live online status. Search, refresh and export the utilisation history as CSV.
 
@@ -17,7 +17,7 @@ More features:
 - Inventory comparison: compare a target CSV list with the reservations on the appliance and spot conflicts, duplicates and missing entries.
 - Convert dynamic leases into static reservations with conflict review.
 - Reviewed bulk changes: add, update or delete reservations with precheck, dry run and confirmation.
-- Live firewall log with pass, block and redirect filters and automatic reconnect.
+- Live TFK Router log with pass, block and redirect filters and automatic reconnect.
 - Network activity: activity per segment, per-device risk scoring and unknown private addresses.
 - Start, restart or stop services (core and locked services can only be restarted) and read core logs.
 - History of all recorded changes with export.
