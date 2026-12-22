@@ -508,7 +508,7 @@ public struct RemoteStoredTokens: Codable, Equatable, Sendable {
         self.pairURL = pairURL
     }
 
-    public init(tokenResponse: RemoteTokenResponse, instance: String, apiBase: String) {
+    public init(tokenResponse: RemoteTokenResponse, instance: String, apiBase: String, pairURL: String? = nil) {
         self.init(
             instance: instance,
             apiBase: apiBase,
@@ -521,7 +521,7 @@ public struct RemoteStoredTokens: Codable, Equatable, Sendable {
             refreshExpiresAt: tokenResponse.refreshExpiresAt,
             deviceCreatedAt: tokenResponse.device.createdAt,
             serverVersion: tokenResponse.server?.version,
-            pairURL: tokenResponse.server?.pairURL
+            pairURL: pairURL
         )
     }
 }

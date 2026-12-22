@@ -327,6 +327,15 @@ final class AppModel {
     }
 
     func signOut() {
+        if let host = connection?.origin.host?.lowercased() {
+            let normalized = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+            for cookie in HTTPCookieStorage.shared.cookies ?? [] {
+                let domain = cookie.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                if domain == normalized || domain == host {
+                    HTTPCookieStorage.shared.deleteCookie(cookie)
+                }
+            }
+        }
         connection = nil
         routerNetworks = nil
         isDemo = false

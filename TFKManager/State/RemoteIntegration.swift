@@ -399,8 +399,8 @@ extension AppModel {
         }
         guard let meta = remoteMeta, meta.remoteEnabled,
               !remoteProfile.instance.isEmpty,
-              let pairURL = URL(string: remoteProfile.pairURL),
-              let apiBase = URL(string: remoteProfile.apiBase) else {
+              let apiBase = URL(string: remoteProfile.apiBase),
+              let pairURL = RemoteOrigin.validatedSameOriginURL(remoteProfile.pairURL, base: apiBase) else {
             if remoteState != .remoteDisabled {
                 remoteState = .unpaired
                 remoteMessage = RemoteErrorText.message(for: RemoteProbeError.unexpectedResponse)
@@ -482,8 +482,9 @@ extension AppModel {
             if let version = stored.serverVersion, !version.isEmpty {
                 remoteProfile.serverVersion = version
             }
-            if let pair = stored.pairURL, !pair.isEmpty {
-                remoteProfile.pairURL = pair
+            if let pair = stored.pairURL, !pair.isEmpty,
+               let validated = RemoteOrigin.validatedSameOriginURL(pair, base: apiBase) {
+                remoteProfile.pairURL = validated.absoluteString
             }
             remoteProfile.apiBase = stored.apiBase
             saveRemoteProfile()

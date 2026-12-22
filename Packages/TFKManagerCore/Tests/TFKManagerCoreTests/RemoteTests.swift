@@ -213,6 +213,18 @@ struct RemotePKCETests {
 // MARK: - Discovery & meta validation
 
 struct RemoteDiscoveryTests {
+    @Test func redirectsStayOnOriginalHTTPSOrigin() throws {
+        let original = URL(string: "https://iserv.schule.de/tfk-manager/remote-api/v1/session")!
+        #expect(RemoteOrigin.allowsRedirect(from: original, to: URL(string: "https://iserv.schule.de/tfk-manager/remote-api/v1/device/refresh")!))
+        #expect(!RemoteOrigin.allowsRedirect(from: original, to: URL(string: "https://evil.example/tfk-manager/remote-api/v1/session")!))
+        #expect(!RemoteOrigin.allowsRedirect(from: original, to: URL(string: "http://iserv.schule.de/tfk-manager/remote-api/v1/session")!))
+        #expect(!RemoteOrigin.allowsRedirect(from: original, to: URL(string: "https://iserv.schule.de:8443/tfk-manager/remote-api/v1/session")!))
+        #expect(RemoteOrigin.validatedSameOriginURL("https://iserv.schule.de/tfk-manager/remote/pair", base: apiBase) != nil)
+        #expect(RemoteOrigin.validatedSameOriginURL("https://iserv.schule.de/tfk-manager/remote/pair?x=1", base: apiBase) == nil)
+        #expect(RemoteOrigin.validatedSameOriginURL("https://user:pass@iserv.schule.de/tfk-manager/remote/pair", base: apiBase) == nil)
+        #expect(RemoteOrigin.validatedSameOriginURL("http://iserv.schule.de/tfk-manager/remote/pair", base: apiBase) == nil)
+    }
+
     @Test func normalisesOriginAndPackageURLWithoutPort81() throws {
         let origin = try RemoteProbe.normalize("https://iserv.schule.de")
         #expect(origin.metaURL.absoluteString == "https://iserv.schule.de/tfk-manager/remote-api/v1/meta")
@@ -670,6 +682,71 @@ struct RemoteClientTests {
         }
         #expect(store.current == nil)
         #expect(await transport.requests().count == 2)
+    }
+
+    @Test func pairDeviceRejectsCrossOriginServerURLs() async throws {
+        for (field, value) in [
+            ("pair_url", "https://evil.example/tfk-manager/remote/pair"),
+            ("api_base", "http://iserv.schule.de/tfk-manager/remote-api/v1"),
+            ("instance", "https://iserv.schule.de/tfk-manager")
+        ] {
+            var object = try #require(JSONSerialization.jsonObject(with: tokenJSON(access: "a", refresh: "r")) as? [String: Any])
+            var server = try #require(object["server"] as? [String: Any])
+            server[field] = value
+            object["server"] = server
+            let body = try JSONSerialization.data(withJSONObject: object)
+            let store = InMemoryTokenStore()
+            let transport = MockTransport { _ in RemoteHTTPResponse(status: 200, body: body) }
+            await #expect(throws: RemoteClientError.unexpectedResponse) {
+                _ = try await client(transport, store: store).pairDevice(code: "code", codeVerifier: "verifier")
+            }
+            #expect(store.current == nil)
+        }
+    }
+
+    @Test func refreshRejectsCrossOriginServerAndDropsPoisonedPairURL() async throws {
+        let store = InMemoryTokenStore(tokens: storedTokens())
+        let transport = MockTransport { request in
+            if request.url.path.hasSuffix("/device/refresh") {
+                var object = try #require(JSONSerialization.jsonObject(with: tokenJSON(access: "newAccess", refresh: "newRefresh")) as? [String: Any])
+                var server = try #require(object["server"] as? [String: Any])
+                server["api_base"] = "https://evil.example/tfk-manager/remote-api/v1"
+                object["server"] = server
+                return RemoteHTTPResponse(status: 200, body: try JSONSerialization.data(withJSONObject: object))
+            }
+            return statusResponse(401, code: "token_expired", error: "abgelaufen")
+        }
+        await #expect(throws: RemoteClientError.refreshFailed(timeout: false)) {
+            _ = try await client(transport, store: store).session()
+        }
+        #expect(store.current == nil)
+
+        var poisoned = storedTokens()
+        poisoned.pairURL = "https://evil.example/tfk-manager/remote/pair"
+        let store2 = InMemoryTokenStore(tokens: poisoned)
+        let transport2 = MockTransport { request in
+            if request.url.path.hasSuffix("/device/refresh") {
+                var object = try #require(JSONSerialization.jsonObject(with: tokenJSON(access: "newAccess", refresh: "newRefresh")) as? [String: Any])
+                var server = try #require(object["server"] as? [String: Any])
+                server.removeValue(forKey: "pair_url")
+                object["server"] = server
+                return RemoteHTTPResponse(status: 200, body: try JSONSerialization.data(withJSONObject: object))
+            }
+            if request.url.path.hasSuffix("/session") {
+                if request.headers["Authorization"] == "Bearer oldAccess" {
+                    return statusResponse(401, code: "token_expired", error: "abgelaufen")
+                }
+                return RemoteHTTPResponse(status: 200, body: data([
+                    "ok": true, "version": "1.1.0", "iserv_user": "muster", "remote_enabled": true,
+                    "config": ["opnsense_url": "https://firewall:81", "vlans": []],
+                    "opnsense": ["connected": true, "username": "admin", "saved": true, "disconnected": false]
+                ]))
+            }
+            return statusResponse(404, code: "not_found")
+        }
+        _ = try await client(transport2, store: store2).session()
+        #expect(store2.current?.accessToken == "newAccess")
+        #expect(store2.current?.pairURL == nil)
     }
 
     @Test func revokeTreatsTokenInvalidAsRevoked() async throws {
