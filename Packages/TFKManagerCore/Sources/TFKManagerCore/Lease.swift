@@ -43,17 +43,4 @@ public enum LeaseNetwork: String, CaseIterable, Identifiable, Sendable {
     case peripherals = "Peripherie"
 
     public var id: String { rawValue }
-
-    fileprivate var aliases: [String] {
-        switch self {
-        case .green: ["lan", "gruen", "grünes netz"]
-        case .byod: ["opt4", "wlanbyod", "byod"]
-        case .peripherals: ["opt10", "peripherie"]
-        }
-    }
-
-    static func label(for interface: String) -> String {
-        let folded = interface.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return allCases.first(where: { $0.aliases.contains(folded) })?.rawValue ?? interface
-    }
 }

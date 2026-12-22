@@ -9,7 +9,7 @@
 
 ## Beschreibung
 
-TFK Manager ist die mobile Verwaltung für die TFK Router Ihrer Schule.
+TFK Manager ist die mobile Verwaltung für den TFK Router Ihrer Schule.
 
 Die App zeigt alle DHCP-Reservierungen und dynamischen Leases der Netze „Grünes Netz“, BYOD und Peripherie auf einen Blick – mit Auslastung der Adressbereiche, Höchststand, Reservierungskonflikten und Live-Online-Status. Durchsuchen, aktualisieren und exportieren Sie die Auslastungshistorie als CSV.
 

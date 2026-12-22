@@ -34,9 +34,8 @@ public enum InventoryCSV {
     /// Semicolon separated, tolerant of column order and BOM. Mirrors `inventory::parse`.
     public static func parse(_ text: String) throws -> (rows: [InventoryEntry], ignored: [InventoryIgnoredRow]) {
         let clean = text.hasPrefix("\u{feff}") ? String(text.dropFirst()) : text
-        let lines = clean.split(whereSeparator: \.isNewline).map(String.init)
-        guard let headerLine = lines.first else { return ([], []) }
-        let headers = split(headerLine).map { $0.trimmingCharacters(in: .whitespaces) }
+        let records = Self.records(clean)
+        guard let headers = records.first?.fields else { return ([], []) }
 
         func column(_ aliases: [String]) throws -> Int {
             guard let index = headers.firstIndex(where: { header in
@@ -53,9 +52,10 @@ public enum InventoryCSV {
 
         var rows: [InventoryEntry] = []
         var ignored: [InventoryIgnoredRow] = []
-        for (offset, line) in lines.dropFirst().enumerated() where !line.trimmingCharacters(in: .whitespaces).isEmpty {
-            let fields = split(line)
-            let lineNumber = offset + 2
+        for record in records.dropFirst() where record.fields != [""] {
+            let fields = record.fields
+            let line = fields.joined(separator: ";")
+            let lineNumber = record.line
             let rawName = field(fields, nameColumn)
             let rawIP = field(fields, ipColumn)
             let normalizedMAC = field(fields, macColumn)
@@ -96,38 +96,62 @@ public enum InventoryCSV {
         IPv4Address(value) != nil
     }
 
-    /// Splits one CSV line on `;`, honouring double quotes and `""` escapes.
-    static func split(_ line: String) -> [String] {
+    /// File contents as text: UTF-8 if valid, otherwise Windows-1252 (Excel on German Windows).
+    public static func decode(_ data: Data) -> String? {
+        String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252)
+    }
+
+    /// Semicolon separated records with their first line number. Honours double quotes, `""`
+    /// escapes and line breaks inside quotes; fields are trimmed.
+    static func records(_ text: String) -> [(fields: [String], line: Int)] {
+        var result: [(fields: [String], line: Int)] = []
         var fields: [String] = []
         var current = ""
         var quoted = false
-        var index = line.startIndex
-        while index < line.endIndex {
-            let character = line[index]
+        var line = 1
+        var start = 1
+
+        func endField() {
+            fields.append(current.trimmingCharacters(in: .whitespacesAndNewlines))
+            current = ""
+        }
+        func endRecord() {
+            endField()
+            result.append((fields, start))
+            fields = []
+        }
+
+        var index = text.startIndex
+        while index < text.endIndex {
+            let character = text[index]
+            let next = text.index(after: index)
             if quoted {
                 if character == "\"" {
-                    let next = line.index(after: index)
-                    if next < line.endIndex, line[next] == "\"" {
+                    if next < text.endIndex, text[next] == "\"" {
                         current.append("\"")
-                        index = next
-                    } else {
-                        quoted = false
+                        index = text.index(after: next)
+                        continue
                     }
+                    quoted = false
                 } else {
+                    if character.isNewline { line += 1 }
                     current.append(character)
                 }
             } else if character == "\"" {
                 quoted = true
             } else if character == ";" {
-                fields.append(current)
-                current = ""
+                endField()
+            } else if character.isNewline {
+                endRecord()
+                line += 1
+                start = line
             } else {
                 current.append(character)
             }
-            index = line.index(after: index)
+            index = next
         }
-        fields.append(current)
-        return fields
+        if !current.isEmpty || !fields.isEmpty { endRecord() }
+        return result
     }
 }
 

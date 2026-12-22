@@ -106,6 +106,11 @@ struct ConversionTests {
         #expect(review.hasConflict)
     }
 
+    @Test func macSeparatorsDoNotHideAConflict() {
+        #expect(MACAddress.equal("02-11-22-33-44-55", "02:11:22:33:44:55"))
+        #expect(!MACAddress.equal("02-11-22-33-44-55", "02:11:22:33:44:56"))
+    }
+
     @Test func rejectsAMACUsedOnAnotherNetwork() {
         let foreign = lease("Fremd", "10.8.1.7", "02:11:22:33:44:55", network: .byod)
         let snapshot = ReservationSnapshot(managed: [LeaseNetwork.byod.rawValue: [foreign]])

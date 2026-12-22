@@ -231,7 +231,7 @@ struct BulkReviewView: View {
             isApplying = false
             confirmed = false
         }
-        lines = await model.applyBatch(batch, baseline: baseline) { cancelRequested }
+        lines = await model.applyBatch(batch) { cancelRequested }
     }
 
     private func operationChange(_ operation: BulkOperation) -> ReservationChange {

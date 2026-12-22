@@ -95,7 +95,7 @@ public enum MACAddress {
     }
 
     public static func equal(_ lhs: String, _ rhs: String) -> Bool {
-        lhs.caseInsensitiveCompare(rhs) == .orderedSame
+        normalized(lhs) == normalized(rhs)
     }
 
     /// Firmware looks up stored MAC addresses as lowercase, colon separated text.
@@ -263,14 +263,9 @@ public struct ReservationChange: Sendable, Equatable {
         return body
     }
 
-    /// OPNsense interface identifiers of the networks this app manages.
+    /// The usual interfaces. For a write, `ApplianceAPI` replaces them with this router's own.
     public static func interface(for network: String) -> String? {
-        switch network {
-        case LeaseNetwork.green.rawValue: "lan"
-        case LeaseNetwork.byod.rawValue: "opt4"
-        case LeaseNetwork.peripherals.rawValue: "opt10"
-        default: nil
-        }
+        LeaseNetwork(rawValue: network).flatMap { RouterNetworks.usualInterfaces[$0] }
     }
 
     public var description: String {

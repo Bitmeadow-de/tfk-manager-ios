@@ -57,6 +57,12 @@ extension AppModel {
         return ReservationChange.interface(for: network)
     }
 
+    /// Interface behind a server network number, sent along so the server can refuse a mismatch.
+    func remoteInterface(at index: Int) -> String? {
+        let iface = remoteMappedVLANs.first { $0.index == index }?.iface ?? ""
+        return iface.isEmpty ? nil : iface
+    }
+
     func remoteNetworkIndex(for network: String) -> Int? {
         if isRemoteMode {
             let mapped = remoteMappedVLANs
@@ -1114,6 +1120,10 @@ extension AppModel {
                 errorMessage = message
                 return false
             }
+            if let config = response.config {
+                // The server may have recognised the networks during this very refresh.
+                remoteSession = remoteSession?.replacing(config: config)
+            }
             let mapped = RemoteLeaseMapper.map(response, mappedVLANs: remoteMappedVLANs)
             leases = ApplianceLeases(
                 staticReservations: mapped.staticReservations,
@@ -1139,8 +1149,14 @@ extension AppModel {
         guard let client = ensureRemoteClient() else {
             return L10n.s("Nicht gekoppelt")
         }
-        let networks = availableNetworks
+        // The server expects every network in its own order, including those hidden here.
+        let mapped = remoteMappedVLANs
+        let networks = mapped.isEmpty ? availableNetworks : mapped.map(\.label)
         let ordered: [RemoteRange] = networks.map { network in
+            guard availableNetworks.contains(network) else {
+                let saved = remoteRangeDraft(for: network)
+                return RemoteRange(start: saved.start, end: saved.end)
+            }
             if let range = ranges[network] {
                 return RemoteRange(start: range.start.description, end: range.end.description)
             }

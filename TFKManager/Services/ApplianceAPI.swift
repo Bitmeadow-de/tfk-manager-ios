@@ -66,6 +66,7 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
     private let stateLock = NSLock()
     private var csrfToken: String?
     private var generation = 0
+    private var routerNetworks = RouterNetworks.unconfirmed
 
     private init(
         origin: URL,
@@ -119,10 +120,84 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
         // Sequential on purpose: a session expiry triggers one re-login without two parallel ones.
         let staticData = try await get("api/tfk/dhcp/static_leases")
         let dynamicData = try await get("api/tfk/dhcp/dynamic_leases")
+        await learnNetworks(staticData: staticData, dynamicData: dynamicData)
+        let networks = self.networks
         return ApplianceLeases(
-            staticReservations: try LeaseParser.parseStatic(staticData),
-            dynamicLeases: try LeaseParser.parseDynamic(dynamicData)
+            staticReservations: try LeaseParser.parseStatic(staticData, networks: networks),
+            dynamicLeases: try LeaseParser.parseDynamic(dynamicData, networks: networks)
         )
+    }
+
+    // MARK: - Networks
+
+    var networks: RouterNetworks {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return routerNetworks
+    }
+
+    func chooseNetworks(_ choice: [LeaseNetwork: String]?) {
+        NetworkChoiceStore.save(choice, origin: origin)
+        use(interfaces: networks.interfaces)
+    }
+
+    private func use(interfaces: [RouterInterface]) {
+        let found = NetworkChoiceStore.load(origin: origin)
+            .map { RouterNetworks.chosen($0, interfaces: interfaces) }
+            ?? RouterNetworks.detect(interfaces)
+        stateLock.lock()
+        routerNetworks = found
+        stateLock.unlock()
+    }
+
+    /// Match the networks to this router's interfaces. The lease API usually names them; only if
+    /// some stay without a name are the interface list and the dynamic leases used as well.
+    private func learnNetworks(staticData: Data, dynamicData: Data?) async {
+        let known = networks.interfaces
+        var list = RouterNetworks.interfaces(fromStatic: try? JSONSerialization.jsonObject(with: staticData))
+        if list.isEmpty || list.contains(where: { $0.name.isEmpty }) {
+            if known.isEmpty || known.contains(where: { $0.name.isEmpty }) {
+                if let data = try? await get("api/interfaces/overview/interfacesInfo") {
+                    let interfaces = RouterNetworks.interfaces(fromList: try? JSONSerialization.jsonObject(with: data))
+                    list = RouterNetworks.merge(interfaces, leaseAPI: list)
+                }
+                if let dynamicData {
+                    list = RouterNetworks.naming(
+                        list,
+                        byDynamicLeases: try? JSONSerialization.jsonObject(with: dynamicData)
+                    )
+                }
+            }
+            // What was found earlier stays known: names that only a lease showed, and interfaces
+            // without reservations.
+            list = list.map { interface in
+                guard interface.name.isEmpty,
+                      let old = known.first(where: { $0.iface == interface.iface }) else { return interface }
+                var named = interface
+                named.name = old.name
+                return named
+            }
+            for old in known where !list.contains(where: {
+                $0.iface == old.iface || (!old.name.isEmpty && $0.name == old.name)
+            }) {
+                list.append(old)
+            }
+        }
+        use(interfaces: list)
+    }
+
+    /// The interface to write to, or why that is not possible.
+    private func writableInterface(for network: String) throws -> String {
+        let networks = self.networks
+        guard networks.confirmed else {
+            throw ApplianceWriteError.rejected(
+                L10n.s("Die Netze wurden auf dem TFK Router nicht erkannt. Bitte zuerst unter „Aktuelle Leases“ die Zuordnung bestätigen.")
+            )
+        }
+        guard let known = LeaseNetwork(rawValue: network), let iface = networks.ifaces[known] else {
+            throw ApplianceWriteError.rejected(L10nF("{} wurde auf dem TFK Router nicht gefunden.", network))
+        }
+        return iface
     }
 
     /// Every interface the plugin reports, so a conversion review can spot reservations that
@@ -131,7 +206,8 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
     func loadReservationSnapshot() async throws -> ReservationSnapshot {
         do {
             let data = try await get("api/tfk/dhcp/static_leases")
-            return try LeaseParser.parseReservationSnapshot(data)
+            await learnNetworks(staticData: data, dynamicData: nil)
+            return try LeaseParser.parseReservationSnapshot(data, networks: networks)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -150,7 +226,7 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
             guard let account, account.isUsable else { throw firstError }
             for path in ["api/tfk/dhcp/static_leases", "api/tfk/staticleases/get"] {
                 if let data = try? await apiGet(path, account: account),
-                   let snapshot = try? LeaseParser.parseReservationSnapshot(data) {
+                   let snapshot = try? LeaseParser.parseReservationSnapshot(data, networks: networks) {
                     return snapshot
                 }
             }
@@ -218,37 +294,25 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
         return ""
     }
 
-    /// Writes one reservation. A failure before the appliance answered is reported as uncertain:
-    /// the change may or may not have been applied.
+    /// Writes one reservation, sent at most once. If the reply is lost or the session expired
+    /// meanwhile, the change may or may not have been applied, so it is reported as uncertain and
+    /// never repeated.
     func applyReservation(_ change: ReservationChange) async throws {
+        let iface = try writableInterface(for: change.network)
         let seen = currentGeneration()
-        let first: (Data, HTTPURLResponse)
+        let data: Data
+        let response: HTTPURLResponse
         do {
-            first = try await send(writeRequest(change))
+            (data, response) = try await send(writeRequest(change, iface: iface))
         } catch let error as ApplianceAPIError {
             throw error
         } catch {
             throw ApplianceWriteError.uncertain(error.localizedDescription)
         }
-
-        var data = first.0
-        var response = first.1
         if Self.looksExpired(response) {
-            do {
-                try await refresh(ifUnchangedSince: seen)
-            } catch {
-                throw ApplianceWriteError.uncertain(L10n.s("Die Sitzung ist während des Schreibens abgelaufen."))
-            }
-            do {
-                (data, response) = try await send(writeRequest(change))
-            } catch let error as ApplianceAPIError {
-                throw error
-            } catch {
-                throw ApplianceWriteError.uncertain(error.localizedDescription)
-            }
-            if Self.looksExpired(response) {
-                throw ApplianceWriteError.uncertain(L10n.s("Die Sitzung ist während des Schreibens abgelaufen."))
-            }
+            // Sign in again so the following reads work; the write itself is not resent.
+            try? await refresh(ifUnchangedSince: seen)
+            throw ApplianceWriteError.uncertain(L10n.s("Die Sitzung ist während des Schreibens abgelaufen."))
         }
 
         let outcome = Self.writeOutcome(data)
@@ -411,11 +475,13 @@ final class ApplianceAPI: ApplianceBackend, @unchecked Sendable {
         return request
     }
 
-    private func writeRequest(_ change: ReservationChange) -> URLRequest {
+    private func writeRequest(_ change: ReservationChange, iface: String) -> URLRequest {
+        var body = change.body
+        body["if"] = iface
         var request = apiRequest("api/tfk/dhcp/\(change.path)")
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: change.body)
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
         return request
     }
 
