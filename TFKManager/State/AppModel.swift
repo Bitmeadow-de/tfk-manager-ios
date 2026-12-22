@@ -51,6 +51,8 @@ final class AppModel {
     var leases: ApplianceLeases?
     var isLoadingLeases = false
     var ranges: [String: AddressRange] = [:]
+    /// Which interface carries which network on the connected router (direct mode).
+    var routerNetworks: RouterNetworks?
     var peaks: [String: UsagePeak] = [:]
     var inventory: [String: [InventoryStore.Role: InventoryStore.Source]] = [:]
     var inventoryError: String?
@@ -177,12 +179,17 @@ final class AppModel {
         RemoteVLANMapper.map(vlans: remoteSession?.config?.vlans ?? [])
     }
 
-    /// Network labels shown in pickers. Direct mode has the three managed networks; remote mode
+    /// Network labels shown in pickers. Direct mode has the managed networks this router carries; remote mode
     /// follows the server VLAN list in order and keeps unknown labels instead of mislabelling them.
     var availableNetworks: [String] {
         if isRemoteMode {
             let mapped = remoteMappedVLANs
-            if !mapped.isEmpty { return mapped.map(\.label) }
+            if !mapped.isEmpty {
+                let present = mapped.filter(\.isAvailable)
+                return (present.isEmpty ? mapped : present).map(\.label)
+            }
+        } else if let routerNetworks, !routerNetworks.ifaces.isEmpty {
+            return LeaseNetwork.allCases.filter { routerNetworks.ifaces[$0] != nil }.map(\.rawValue)
         }
         return LeaseNetwork.allCases.map(\.rawValue)
     }
@@ -330,6 +337,7 @@ final class AppModel {
             }
         }
         connection = nil
+        routerNetworks = nil
         isDemo = false
         attemptPassword = nil
         password = ""
@@ -385,6 +393,7 @@ final class AppModel {
         isLoadingLeases = true
         defer { isLoadingLeases = false }
         do {
+            defer { routerNetworks = connection == nil ? nil : api.networks }
             leases = try await api.loadLeases()
             errorMessage = nil
             recordUsage(origin: api.origin)
@@ -393,6 +402,14 @@ final class AppModel {
             errorMessage = Self.message(for: error)
             return false
         }
+    }
+
+    /// Store a manual network assignment (`nil`: detect automatically) and reload the leases.
+    func chooseNetworks(_ choice: [LeaseNetwork: String]?) async {
+        guard let api = connection?.api else { return }
+        api.chooseNetworks(choice)
+        routerNetworks = api.networks
+        await refreshLeases()
     }
 
     func restartAutoRefresh() {
@@ -639,7 +656,9 @@ final class AppModel {
         return ReservationSnapshot(managed: managed)
     }
 
-    func applyReservation(_ change: ReservationChange) async -> Bool {
+    /// Create, change or delete one reservation (direct mode). The check is repeated on fresh
+    /// reservations right before writing.
+    func saveReservation(_ draft: ReservationDraft, action: ReservationPreparation.Action) async -> Bool {
         guard let api = connection?.api else {
             writeError = L10n.s("Im Demo-Modus wird nichts auf den TFK Router geschrieben.")
             return false
@@ -650,10 +669,14 @@ final class AppModel {
         writeMessage = nil
         defer { isWriting = false }
         do {
+            let current = try await api.loadReservationSnapshot()
+            let change = try ReservationPreparation.prepare(draft: draft, action: action, snapshot: current)
             try await api.applyReservation(change)
             recordRun(["OK · " + Self.describe(change)])
             await refreshLeases()
-            writeMessage = L10n.s("Reservierung gespeichert.")
+            writeMessage = change.path == "del_static_lease"
+                ? L10n.s("Lease gelöscht.")
+                : L10n.s("Reservierung gespeichert.")
             return true
         } catch {
             writeError = Self.message(for: error)
@@ -662,6 +685,45 @@ final class AppModel {
             }
             return false
         }
+    }
+
+    /// Delete one reservation, directly or through IServ. Sets `writeError` when it fails.
+    func deleteReservation(_ lease: Lease) async -> Bool {
+        var draft = ReservationDraft.from(dynamic: lease)
+        draft.original = lease
+        guard isRemoteMode else { return await saveReservation(draft, action: .delete) }
+        guard !isWriting else { return false }
+        isWriting = true
+        writeError = nil
+        writeMessage = nil
+        defer { isWriting = false }
+        guard let index = remoteNetworkIndex(for: lease.network) else {
+            writeError = L10n.s("Netz nicht gefunden.")
+            return false
+        }
+        let values = RemoteLeaseDTO(name: lease.hostname, ip: lease.ip, mac: lease.mac)
+        var request = RemoteLeaseMoveRequest(
+            network: index, name: values.name, ip: values.ip, mac: values.mac, original: values
+        )
+        request.iface = remoteInterface(at: index)
+        do {
+            _ = try await applyRemoteLeaseMove(request, action: "delete")
+            writeMessage = L10n.s("Lease gelöscht.")
+            return true
+        } catch is CancellationError {
+            return false
+        } catch {
+            writeError = Self.message(for: error)
+            return false
+        }
+    }
+
+    /// The listed static lease with these values, if it is in a network this app manages.
+    func managedLease(matching lease: Lease) -> Lease? {
+        let rows = (leases?.staticReservations ?? []).filter {
+            $0.isSameReservation(as: lease) && availableNetworks.contains($0.network)
+        }
+        return rows.first { $0.network == lease.network } ?? rows.first
     }
 
     /// Existing reservations as leases, for the batch precheck.
@@ -682,7 +744,6 @@ final class AppModel {
     /// refreshes the leases.
     func applyBatch(
         _ batch: ReservationBatch,
-        baseline: [Lease],
         shouldCancel: () -> Bool = { false }
     ) async -> [String] {
         guard let api = connection?.api else {
@@ -693,8 +754,15 @@ final class AppModel {
         writeError = nil
         writeMessage = nil
         defer { isWriting = false }
+        // The reviewed list may be an imported file or minutes old: check against the router.
+        let current: ReservationSnapshot
         do {
-            try batch.validate(against: baseline)
+            current = try await api.loadReservationSnapshot()
+        } catch {
+            return [L10nF("Vorprüfung hat den Stapel gestoppt: {}", Self.message(for: error))]
+        }
+        do {
+            try batch.validate(against: current.managed[batch.network] ?? [])
         } catch let error as ReservationBatchError {
             return [L10nF("Vorprüfung hat den Stapel gestoppt: {}", Self.batchMessage(for: error))]
         } catch {
@@ -702,6 +770,7 @@ final class AppModel {
         }
         let changes = batch.changes()
         var lines: [String] = []
+        var written = 0
         for (index, change) in changes.enumerated() {
             if shouldCancel() {
                 lines.append(L10nF("Vor Eintrag {} von {} abgebrochen.", "\(index + 1)", "\(changes.count)"))
@@ -709,6 +778,7 @@ final class AppModel {
             }
             do {
                 try await api.applyReservation(change)
+                written += 1
                 lines.append("OK · " + Self.describe(change))
             } catch ApplianceWriteError.rejected(let detail) {
                 lines.append(L10n.s("Abgelehnt") + " · \(Self.describe(change)): \(detail)")
@@ -724,7 +794,11 @@ final class AppModel {
         }
         recordRun(lines)
         await refreshLeases()
-        writeMessage = L10n.s("Stapel abgeschlossen.")
+        if written == changes.count {
+            writeMessage = L10n.s("Stapel abgeschlossen.")
+        } else {
+            writeError = L10nF("Stapel nicht vollständig: {} von {} Änderungen gespeichert.", "\(written)", "\(changes.count)")
+        }
         return lines
     }
 
@@ -802,6 +876,7 @@ final class AppModel {
         self.password = ""
         errorMessage = nil
         leases = nil
+        routerNetworks = nil
         ranges = RangeStore.load(origin: origin)
         peaks = PeakStore.load(origin: origin)
         loggedUsage = [:]
@@ -891,6 +966,18 @@ final class AppModel {
                 return L10n.s("Unklar, ob die Änderung gespeichert wurde. Leases aktualisieren.") + " (\(detail))"
             }
         }
+        if let error = error as? ReservationDraftError {
+            switch error {
+            case .missingHostname: return L10n.s("Hostnamen eingeben.")
+            case .invalidMAC: return L10n.s("Gültige MAC-Adresse eingeben.")
+            case .invalidIP: return L10n.s("Gültige IPv4-Adresse eingeben.")
+            case .conflict: return L10n.s("Für dieses Lease existiert bereits ein statisches Lease. Aktuelle Werte prüfen.")
+            case .noUpdateSelection: return L10n.s("IP oder MAC zum Aktualisieren auswählen.")
+            case .staleReservation: return L10n.s("Das ausgewählte statische Lease hat sich geändert oder gehört zu einer anderen Schnittstelle.")
+            case .duplicateValue: return L10n.s("Ein anderes statisches Lease verwendet einen ausgewählten Wert.")
+            case .ambiguousMAC: return L10n.s("Diese MAC-Adresse ist im Netz mehrfach reserviert. Bitte zuerst einen der Einträge löschen.")
+            }
+        }
         if error is UpdatesParserError {
             return L10n.s("Der TFK Router hat ungültige Updatedaten geliefert.")
         }
@@ -945,6 +1032,7 @@ extension AppModel {
         autoRefreshTask = nil
         firewall.reset()
         connection = nil
+        routerNetworks = nil
         attemptPassword = nil
         password = ""
         errorMessage = nil

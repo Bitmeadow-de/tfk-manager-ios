@@ -10,13 +10,19 @@ credentials, the lease overview with utilisation, misuse warnings, peak history
 and CSV export, the inventory comparison (CSV import, live snapshot, status
 filters), single dynamic → static conversion with conflict review, and a System
 tab with service control, a core-log reader, the live TFK Router log stream and
-network activity analysis are in place, including reviewed bulk reservation
+network activity analysis, including reviewed bulk reservation
 changes (add/update/delete with precheck, dry run and stop-on-uncertain), local
 run history and settings (automatic lease refresh with backoff, OPNsense API
-account storage/discovery and fallback reads) are in place. The delegated-server
-mode is the main remaining desktop feature; the HTTP layer sits behind the
-`ApplianceBackend` protocol so it can be added as another implementation without
-touching the screens.
+account storage/discovery and fallback reads) are in place. The app also works
+through a school's IServ ([iserv-tfk-manager](https://github.com/Stadtteilschule-Rissen/iserv-tfk-manager)
+remote API): pair the device once, then IServ talks to the TFK Router.
+
+Grünes Netz, BYOD and Peripherie are found by name after sign-in, because the
+interface behind a name differs between schools (`RouterNetworks`). Networks a
+router does not have are hidden. If the names are not recognised, nothing is
+written until the assignment is confirmed under *Aktuelle Leases*. In remote mode
+IServ does the matching. `Fixtures/networks.json` is shared with the desktop app
+and the IServ package; keep the copies identical.
 
 ## Requirements
 
@@ -85,18 +91,14 @@ it is ported in phases:
    export, auto-refresh), the live TFK Router log (pass/block/redirect filter,
    reconnect backoff, stale-stream renewal) and network activity analysis
    (segment health, device risk scoring, unknown private addresses).~~ Done,
-   direct connection only. The delegated-server audience follows.
+   direct and through IServ.
 5. ~~Settings: automatic lease refresh (about two minutes, failure backoff up to
    three minutes, paused during reviews), OPNsense API account stored in the
    Keychain, discovery on the appliance, and basic-auth fallback for the
    reservation snapshot.~~ Done.
 
-The HTTP layer is designed for direct appliance login first; the delegated
-`tfk-manager-server` audience is intended to be added without a rewrite. Every
-screen talks to `ApplianceBackend`; `ApplianceAPI` is the direct OPNsense
-implementation. The delegated backend (server login, refresh tokens, HMAC
-signed `/api/proxy/execute` operations, server analysis endpoints) is not
-implemented yet.
+Direct connections go through `ApplianceBackend` (`ApplianceAPI`); the IServ
+remote mode uses `RemoteClient` and `RemoteIntegration`.
 
 ## App Store submission
 

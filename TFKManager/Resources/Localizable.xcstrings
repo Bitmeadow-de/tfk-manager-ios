@@ -628,6 +628,17 @@
         }
       }
     },
+    "Auf dem TFK Router nicht gefunden: {}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not found on the TFK Router: {}"
+          }
+        }
+      }
+    },
     "Aus IServ importieren": {
       "extractionState": "manual",
       "localizations": {
@@ -734,6 +745,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Auto-refresh"
+          }
+        }
+      }
+    },
+    "Automatisch erkennen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detect automatically"
+          }
+        }
+      }
+    },
+    "Bearbeiten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
           }
         }
       }
@@ -1031,6 +1064,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "The appliance certificate is not trusted."
+          }
+        }
+      }
+    },
+    "Das ausgewählte statische Lease hat sich geändert oder gehört zu einer anderen Schnittstelle.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected static reservation has changed or belongs to another interface."
+          }
+        }
+      }
+    },
+    "Das störende Lease bearbeiten oder löschen oder hier andere Werte eintragen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit or delete the lease in the way, or enter other values here."
           }
         }
       }
@@ -1574,6 +1629,28 @@
         }
       }
     },
+    "Die Netze konnten auf dem TFK Router nicht automatisch erkannt werden. Änderungen sind gesperrt, bis die Zuordnung bestätigt ist.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The networks were not recognised on the TFK Router. Changes are blocked until the assignment is confirmed."
+          }
+        }
+      }
+    },
+    "Die Netze wurden auf dem TFK Router nicht erkannt. Bitte zuerst unter „Aktuelle Leases“ die Zuordnung bestätigen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The networks were not recognised on the TFK Router. Confirm the assignment under Live leases first."
+          }
+        }
+      }
+    },
     "Die OPNsense-Anmeldung ist während des Stapels abgelaufen. Nicht automatisch wiederholen; erneut anmelden, Leases aktualisieren und den Stapel erneut prüfen.": {
       "extractionState": "manual",
       "localizations": {
@@ -1647,6 +1724,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "The reservation is created on the appliance and takes effect immediately."
+          }
+        }
+      }
+    },
+    "Die Reservierung wird direkt auf dem TFK Router gespeichert und gilt sofort.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The reservation is saved directly on the TFK Router and applies immediately."
           }
         }
       }
@@ -1959,6 +2047,17 @@
         }
       }
     },
+    "Diese MAC-Adresse ist im Netz mehrfach reserviert. Bitte zuerst einen der Einträge löschen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This MAC address is reserved more than once in this network. Delete one of the entries first."
+          }
+        }
+      }
+    },
     "Diese Reservierung existiert bereits.": {
       "extractionState": "manual",
       "localizations": {
@@ -2032,6 +2131,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "This log cannot be read on the appliance."
+          }
+        }
+      }
+    },
+    "Dieses statische Lease auf dem TFK Router wirklich löschen?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Really delete this static lease on the TFK Router?"
           }
         }
       }
@@ -2164,6 +2274,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "A batch was interrupted. Continue it or cancel it so the abort is recorded in the history."
+          }
+        }
+      }
+    },
+    "Ein anderes statisches Lease verwendet einen ausgewählten Wert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another static reservation owns a selected value."
           }
         }
       }
@@ -2575,6 +2696,17 @@
         }
       }
     },
+    "Für dieses Lease existiert bereits ein statisches Lease. Aktuelle Werte prüfen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A static reservation conflicts with this lease. Review the current values."
+          }
+        }
+      }
+    },
     "Gekoppelte Geräte können auch in der IServ-Weboberfläche unter „Geräte“ widerrufen werden.": {
       "extractionState": "manual",
       "localizations": {
@@ -2971,6 +3103,28 @@
         }
       }
     },
+    "Gültige IPv4-Adresse eingeben.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid IPv4 address."
+          }
+        }
+      }
+    },
+    "Gültige MAC-Adresse eingeben.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid MAC address."
+          }
+        }
+      }
+    },
     "Herabgestuft": {
       "extractionState": "manual",
       "localizations": {
@@ -3011,6 +3165,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add creates new reservations, Delete removes reservations no longer in the incoming list. Conflicts are updated."
+          }
+        }
+      }
+    },
+    "Hostnamen eingeben.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a hostname."
           }
         }
       }
@@ -3066,6 +3231,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "IP already in use"
+          }
+        }
+      }
+    },
+    "IP oder MAC zum Aktualisieren auswählen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select IP or MAC to update."
           }
         }
       }
@@ -3440,6 +3616,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Present on the appliance but missing from the target list."
+          }
+        }
+      }
+    },
+    "Jede Schnittstelle kann nur einem Netz zugeordnet werden.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each interface can only carry one network."
           }
         }
       }
@@ -3851,6 +4038,28 @@
         }
       }
     },
+    "Lease aktualisieren": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update lease"
+          }
+        }
+      }
+    },
+    "Lease gelöscht.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lease deleted."
+          }
+        }
+      }
+    },
     "Lease geändert: {}. Leases aktualisieren und den Stapel erneut vorbereiten.": {
       "extractionState": "manual",
       "localizations": {
@@ -3858,6 +4067,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lease changed: {}. Refresh leases and prepare the batch again."
+          }
+        }
+      }
+    },
+    "Lease löschen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete lease"
           }
         }
       }
@@ -4148,6 +4368,17 @@
         }
       }
     },
+    "Mehrere Schnittstellen passen zu: {}. Bitte die richtige auswählen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Several interfaces match: {}. Please choose the right one."
+          }
+        }
+      }
+    },
     "Mit API-Schlüssel und -Geheimnis weicht der Reservierungsabgleich auf den API-Zugang des TFK Routers aus, wenn die GUI-Sitzung keine verwertbaren Daten liefert. Der Zugang wird im Schlüsselbund gespeichert und mit Face ID, Touch ID oder Gerätecode geschützt. Beim Anmelden wird ein fehlender Zugang automatisch über den TFK Router ermittelt.": {
       "extractionState": "manual",
       "localizations": {
@@ -4280,6 +4511,28 @@
         }
       }
     },
+    "Netze zuordnen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign networks"
+          }
+        }
+      }
+    },
+    "Netze zuordnen…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign networks…"
+          }
+        }
+      }
+    },
     "Netzwerkaktivität": {
       "extractionState": "manual",
       "localizations": {
@@ -4357,6 +4610,17 @@
         }
       }
     },
+    "Neues statisches Lease anlegen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New static lease"
+          }
+        }
+      }
+    },
     "Neueste zuerst im TFK-Router-Log": {
       "extractionState": "manual",
       "localizations": {
@@ -4419,6 +4683,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not readable"
+          }
+        }
+      }
+    },
+    "Nicht vorhanden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not present"
           }
         }
       }
@@ -5325,6 +5600,17 @@
         }
       }
     },
+    "Stapel nicht vollständig: {} von {} Änderungen gespeichert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batch incomplete: {} of {} changes saved."
+          }
+        }
+      }
+    },
     "Stapel prüfen…": {
       "extractionState": "manual",
       "localizations": {
@@ -5409,6 +5695,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Update static entry"
+          }
+        }
+      }
+    },
+    "Statisches Lease bearbeiten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit static lease"
           }
         }
       }
@@ -6337,6 +6634,17 @@
         }
       }
     },
+    "Welche Schnittstelle des TFK Routers gehört zu welchem Netz?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which interface of the TFK Router carries which network?"
+          }
+        }
+      }
+    },
     "Wird ausgeführt…": {
       "extractionState": "manual",
       "localizations": {
@@ -6597,6 +6905,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reading logs requires a direct connection to the appliance."
+          }
+        }
+      }
+    },
+    "Zuordnung bestätigen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm assignment"
           }
         }
       }
@@ -7103,6 +7422,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "{} is being restarted on the TFK Router. Connections may briefly drop."
+          }
+        }
+      }
+    },
+    "{} wurde auf dem TFK Router nicht gefunden.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{} was not found on the TFK Router."
           }
         }
       }

@@ -106,6 +106,51 @@ struct ConversionTests {
         #expect(review.hasConflict)
     }
 
+    /// The same cases run in the IServ package and the desktop app.
+    @Test func sharedEditCases() throws {
+        let url = try #require(Bundle.module.url(forResource: "lease_edit", withExtension: "json", subdirectory: "Fixtures"))
+        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
+        let labels = LeaseNetwork.allCases.map(\.rawValue)
+        for testCase in try #require(json as? [[String: Any]]) {
+            let name = testCase["name"] as? String ?? ""
+            let network = labels[try #require(testCase["network"] as? Int)]
+            func row(_ values: [String], _ network: String) -> Lease {
+                Lease(network: network, ip: values[1], mac: values[2], hostname: values[0], kind: .staticReservation)
+            }
+            let managed = try #require(testCase["managed"] as? [[[String]]])
+            let other = try #require(testCase["other"] as? [[String]])
+            let snapshot = ReservationSnapshot(
+                managed: Dictionary(uniqueKeysWithValues: zip(labels, managed).map { label, rows in
+                    (label, rows.map { row($0, label) })
+                }),
+                other: other.map { row($0, "opt9") }
+            )
+            let values = try #require(testCase["draft"] as? [String])
+            let draft = ReservationDraft(
+                network: network,
+                name: values[0],
+                ip: values[1],
+                mac: values[2],
+                original: (testCase["original"] as? [String]).map { row($0, network) }
+            )
+            let action: ReservationPreparation.Action = switch testCase["action"] as? String {
+            case "edit": .edit
+            case "delete": .delete
+            default: .add
+            }
+            let change = try? ReservationPreparation.prepare(draft: draft, action: action, snapshot: snapshot)
+            var sent = change?.body
+            sent?["if"] = nil
+            #expect(sent == testCase["body"] as? [String: String], "\(name)")
+            #expect(change?.path == testCase["path"] as? String, "\(name)")
+        }
+    }
+
+    @Test func macSeparatorsDoNotHideAConflict() {
+        #expect(MACAddress.equal("02-11-22-33-44-55", "02:11:22:33:44:55"))
+        #expect(!MACAddress.equal("02-11-22-33-44-55", "02:11:22:33:44:56"))
+    }
+
     @Test func rejectsAMACUsedOnAnotherNetwork() {
         let foreign = lease("Fremd", "10.8.1.7", "02:11:22:33:44:55", network: .byod)
         let snapshot = ReservationSnapshot(managed: [LeaseNetwork.byod.rawValue: [foreign]])

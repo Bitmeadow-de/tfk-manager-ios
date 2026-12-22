@@ -530,11 +530,14 @@ public struct RemoteVLAN: Codable, Equatable, Sendable {
     public let label: String
     public let iface: String
     public let aliases: [String]?
+    /// False when this school's router has no such network; missing on older servers.
+    public let available: Bool?
 
-    public init(label: String, iface: String, aliases: [String] = []) {
+    public init(label: String, iface: String, aliases: [String] = [], available: Bool? = nil) {
         self.label = label
         self.iface = iface
         self.aliases = aliases
+        self.available = available
     }
 
     public var aliasList: [String] { aliases ?? [] }
@@ -582,6 +585,14 @@ public struct RemoteSessionResponse: Codable, Equatable, Sendable, RemoteOperati
         case iservUser = "iserv_user"
         case remoteEnabled = "remote_enabled"
         case needsLogin = "needs_login"
+    }
+
+    public func replacing(config: RemoteSessionConfig) -> RemoteSessionResponse {
+        RemoteSessionResponse(
+            ok: ok, version: version, iservUser: iservUser, remoteEnabled: remoteEnabled,
+            config: config, opnsense: opnsense, error: error, needsLogin: needsLogin,
+            username: username, stale: stale, uncertain: uncertain
+        )
     }
 }
 
@@ -770,6 +781,8 @@ public struct RemoteLeasesRefreshResponse: Codable, Equatable, Sendable, RemoteO
     public let snapshot: RemoteSnapshotDTO?
     public let dynamic: [RemoteDynamicLeaseDTO]?
     public let pools: RemotePools?
+    /// Networks as recognised during this refresh; missing on older servers.
+    public let config: RemoteSessionConfig?
     public let error: String?
     public let needsLogin: Bool?
     public let username: String?
@@ -777,7 +790,7 @@ public struct RemoteLeasesRefreshResponse: Codable, Equatable, Sendable, RemoteO
     public let uncertain: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case ok, snapshot, dynamic, pools, error, username, stale, uncertain
+        case ok, snapshot, dynamic, pools, config, error, username, stale, uncertain
         case needsLogin = "needs_login"
     }
 }
@@ -848,9 +861,11 @@ public struct RemoteInventorySourcePayload: Codable, Equatable, Sendable {
     public let text: String?
     public let textB64: String?
     public let label: String?
+    /// The interface the network number stands for; the server refuses a mismatch.
+    public var iface: String?
 
     enum CodingKeys: String, CodingKey {
-        case network, source, text, label
+        case network, source, text, label, iface
         case textB64 = "text_b64"
     }
 
@@ -1173,9 +1188,11 @@ public struct RemoteLeaseMoveRequest: Codable, Equatable, Sendable {
     public let updateMAC: Bool
     public let action: String?
     public let original: RemoteLeaseDTO?
+    /// The interface the network number stands for; the server refuses a mismatch.
+    public var iface: String?
 
     enum CodingKeys: String, CodingKey {
-        case network, name, ip, mac
+        case network, name, ip, mac, iface
         case updateIP = "update_ip"
         case updateMAC = "update_mac"
         case action, original

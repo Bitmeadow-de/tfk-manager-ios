@@ -22,6 +22,13 @@ public struct ReservationSnapshot: Sendable {
     }
 }
 
+extension Lease {
+    /// Same name, address and MAC, whatever else is known about the lease.
+    public func isSameReservation(as other: Lease) -> Bool {
+        hostname == other.hostname && ip == other.ip && MACAddress.equal(mac, other.mac)
+    }
+}
+
 public enum ReservationDraftError: Error, Equatable, Sendable {
     case missingHostname
     case invalidMAC
@@ -30,6 +37,8 @@ public enum ReservationDraftError: Error, Equatable, Sendable {
     case noUpdateSelection
     case staleReservation
     case duplicateValue
+    /// The router finds an entry by its MAC address, which is reserved more than once here.
+    case ambiguousMAC
 }
 
 /// What the user wants to write: a new reservation, or an update of an existing one.
@@ -40,6 +49,8 @@ public struct ReservationDraft: Sendable {
     public var mac: String
     public var updateIP: Bool
     public var updateMAC: Bool
+    /// The reservation being edited or deleted, as it was when the user opened it.
+    public var original: Lease?
 
     public init(
         network: String,
@@ -47,7 +58,8 @@ public struct ReservationDraft: Sendable {
         ip: String,
         mac: String,
         updateIP: Bool = true,
-        updateMAC: Bool = true
+        updateMAC: Bool = true,
+        original: Lease? = nil
     ) {
         self.network = network
         self.name = name
@@ -55,6 +67,7 @@ public struct ReservationDraft: Sendable {
         self.mac = mac
         self.updateIP = updateIP
         self.updateMAC = updateMAC
+        self.original = original
     }
 
     public static func from(dynamic lease: Lease) -> ReservationDraft {
@@ -70,6 +83,7 @@ public struct ReservationDraft: Sendable {
     public func lease() throws -> Lease {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else { throw ReservationDraftError.missingHostname }
+        let mac = mac.trimmingCharacters(in: .whitespacesAndNewlines)
         guard MACAddress.isValid(mac) else { throw ReservationDraftError.invalidMAC }
         let address = ip.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let parsed = IPv4Address(address) else { throw ReservationDraftError.invalidIP }
@@ -95,7 +109,7 @@ public enum MACAddress {
     }
 
     public static func equal(_ lhs: String, _ rhs: String) -> Bool {
-        lhs.caseInsensitiveCompare(rhs) == .orderedSame
+        normalized(lhs) == normalized(rhs)
     }
 
     /// Firmware looks up stored MAC addresses as lowercase, colon separated text.
@@ -130,7 +144,10 @@ public struct ReservationReview: Sendable {
 
 public enum ReservationPreparation {
     public static func review(_ draft: ReservationDraft, snapshot: ReservationSnapshot) -> ReservationReview {
-        let rows = snapshot.rows(for: draft.network)
+        let rows = snapshot.rows(for: draft.network).filter { row in
+            draft.original.map { !row.isSameReservation(as: $0) } ?? true
+        }
+        let mac = draft.mac.trimmingCharacters(in: .whitespacesAndNewlines)
         let address = IPv4Address(draft.ip.trimmingCharacters(in: .whitespacesAndNewlines))
         let draftName = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -140,7 +157,7 @@ public enum ReservationPreparation {
         var macOwner: Lease?
         for row in rows {
             let sameAddress = address != nil && IPv4Address(row.ip) == address
-            let sameMAC = MACAddress.equal(row.mac, draft.mac)
+            let sameMAC = MACAddress.equal(row.mac, mac)
             let sameName = !row.hostname.isEmpty
                 && row.hostname.caseInsensitiveCompare(draftName) == .orderedSame
             if sameAddress && sameMAC, exists == nil { exists = row }
@@ -179,7 +196,18 @@ public enum ReservationPreparation {
 
     public enum Action: Sendable {
         case add
+        /// Give an existing reservation the values of a dynamic lease.
         case update(Lease)
+        /// Change `draft.original`.
+        case edit
+        case delete
+
+        var needsOriginal: Bool {
+            switch self {
+            case .edit, .delete: true
+            case .add, .update: false
+            }
+        }
     }
 
     public static func prepare(
@@ -187,6 +215,16 @@ public enum ReservationPreparation {
         action: Action,
         snapshot: ReservationSnapshot
     ) throws -> ReservationChange {
+        let managed = snapshot.managed[draft.network] ?? []
+        if action.needsOriginal {
+            guard let old = draft.original, MACAddress.isValid(old.mac),
+                  managed.contains(where: { $0.isSameReservation(as: old) }) else {
+                throw ReservationDraftError.staleReservation
+            }
+            if case .delete = action {
+                return ReservationChange(path: "del_static_lease", network: draft.network, lease: old)
+            }
+        }
         var lease = try draft.lease()
         let review = review(draft, snapshot: snapshot)
 
@@ -201,7 +239,6 @@ public enum ReservationPreparation {
             if !draft.updateIP && !draft.updateMAC {
                 throw ReservationDraftError.noUpdateSelection
             }
-            let managed = snapshot.managed[draft.network] ?? []
             guard managed.contains(old),
                   review.target == old,
                   MACAddress.isValid(old.mac) else {
@@ -225,6 +262,23 @@ public enum ReservationPreparation {
                 return sameAddress || sameMAC
             }
             if clash { throw ReservationDraftError.duplicateValue }
+            path = "update_static_lease"
+            oldMAC = old.mac
+        case .edit, .delete:
+            guard let old = draft.original else { throw ReservationDraftError.staleReservation }
+            if managed.filter({ MACAddress.equal($0.mac, old.mac) }).count > 1 {
+                throw ReservationDraftError.ambiguousMAC
+            }
+            // Only changed values may not clash: a conflict that is already there has to be
+            // solvable one value at a time.
+            let newIP = lease.ip != old.ip
+            let newMAC = !MACAddress.equal(lease.mac, old.mac)
+            let oldName = old.hostname.trimmingCharacters(in: .whitespacesAndNewlines)
+            let newName = lease.hostname.caseInsensitiveCompare(oldName) != .orderedSame
+            if (newIP && review.ipOwner != nil) || (newName && review.nameOwner != nil)
+                || (newMAC && review.macOwner != nil) || ((newIP || newMAC) && review.exists != nil) {
+                throw ReservationDraftError.duplicateValue
+            }
             path = "update_static_lease"
             oldMAC = old.mac
         }
@@ -263,14 +317,9 @@ public struct ReservationChange: Sendable, Equatable {
         return body
     }
 
-    /// OPNsense interface identifiers of the networks this app manages.
+    /// The usual interfaces. For a write, `ApplianceAPI` replaces them with this router's own.
     public static func interface(for network: String) -> String? {
-        switch network {
-        case LeaseNetwork.green.rawValue: "lan"
-        case LeaseNetwork.byod.rawValue: "opt4"
-        case LeaseNetwork.peripherals.rawValue: "opt10"
-        default: nil
-        }
+        LeaseNetwork(rawValue: network).flatMap { RouterNetworks.usualInterfaces[$0] }
     }
 
     public var description: String {

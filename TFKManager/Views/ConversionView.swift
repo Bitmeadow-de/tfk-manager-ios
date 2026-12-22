@@ -6,8 +6,17 @@ private enum RemoteMoveAction: String, Hashable {
     case update
 }
 
+/// What the lease form is opened for.
+enum LeaseEditor: Hashable, Identifiable {
+    case move(Lease)
+    case create(network: String)
+    case edit(Lease)
+
+    var id: Self { self }
+}
+
 struct ConversionView: View {
-    let source: Lease
+    let editor: LeaseEditor
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -31,31 +40,68 @@ struct ConversionView: View {
     @State private var remoteAction: RemoteMoveAction = .add
     @State private var isSaving = false
 
-    init(source: Lease) {
-        self.source = source
-        _network = State(initialValue: source.network)
-        _name = State(initialValue: source.hostname)
-        _ip = State(initialValue: source.ip)
-        _mac = State(initialValue: source.mac)
+    // The lease in the way: edited in a sheet on top, so everything entered here stays.
+    @State private var blocker: LeaseEditor?
+    @State private var deleteTarget: Lease?
+
+    init(editor: LeaseEditor) {
+        self.editor = editor
+        switch editor {
+        case .move(let lease), .edit(let lease):
+            _network = State(initialValue: lease.network)
+            _name = State(initialValue: lease.hostname)
+            _ip = State(initialValue: lease.ip)
+            _mac = State(initialValue: lease.mac)
+        case .create(let network):
+            _network = State(initialValue: network)
+            _name = State(initialValue: "")
+            _ip = State(initialValue: "")
+            _mac = State(initialValue: "")
+        }
+        if case .edit = editor { _remoteAction = State(initialValue: .update) }
+    }
+
+    /// The reservation being edited.
+    private var original: Lease? {
+        if case .edit(let lease) = editor { return lease }
+        return nil
+    }
+
+    private var title: String {
+        switch editor {
+        case .move: L10n.s("Dynamisches Lease in statisch umwandeln")
+        case .create: L10n.s("Neues statisches Lease anlegen")
+        case .edit: L10n.s("Statisches Lease bearbeiten")
+        }
     }
 
     private var isRemote: Bool { model.isRemoteMode }
 
     private var draft: ReservationDraft {
-        ReservationDraft(network: network, name: name, ip: ip, mac: mac)
+        ReservationDraft(network: network, name: name, ip: ip, mac: mac, original: original)
     }
 
     private var review: ReservationReview? {
         snapshot.map { ReservationPreparation.review(draft, snapshot: $0) }
     }
 
-    private var change: ReservationChange? {
+    private var action: ReservationPreparation.Action {
+        original == nil ? .add : .edit
+    }
+
+    /// Why the reservation cannot be saved as entered; `nil` when it can.
+    private var directProblem: ReservationDraftError? {
         guard let snapshot else { return nil }
-        return try? ReservationPreparation.prepare(draft: draft, action: .add, snapshot: snapshot)
+        do {
+            _ = try ReservationPreparation.prepare(draft: draft, action: action, snapshot: snapshot)
+            return nil
+        } catch {
+            return error as? ReservationDraftError
+        }
     }
 
     private var canSaveDirect: Bool {
-        change != nil && !model.isWriting && snapshot != nil
+        snapshot != nil && directProblem == nil && !model.isWriting
     }
 
     private var canAddRemote: Bool {
@@ -65,7 +111,7 @@ struct ConversionView: View {
 
     private var canUpdateRemote: Bool {
         guard let report = remoteReport else { return false }
-        return report.targetOnNetwork == true && report.update?.ok == true
+        return (original != nil || report.targetOnNetwork == true) && report.update?.ok == true
     }
 
     private var canApplyRemote: Bool {
@@ -82,19 +128,18 @@ struct ConversionView: View {
     }
 
     private var confirmationTitle: String {
+        if original != nil { return title }
         if isRemote {
-            return remoteAction == .update
-                ? L10n.s("Statischen Eintrag aktualisieren")
-                : L10n.s("Dynamisches Lease in statisch umwandeln")
+            return remoteAction == .update ? L10n.s("Statischen Eintrag aktualisieren") : title
         }
         return L10n.s("Reservierung auf dem TFK Router anlegen?")
     }
 
     private var actionButtonTitle: String {
         if model.isWriting || isSaving { return L10n.s("Wird gespeichert…") }
-        if isRemote {
-            return remoteAction == .update ? L10n.s("Statischen Eintrag aktualisieren") : L10n.s("Umwandeln…")
-        }
+        if original != nil { return L10n.s("Lease aktualisieren") }
+        if isRemote, remoteAction == .update { return L10n.s("Statischen Eintrag aktualisieren") }
+        if isRemote, case .move = editor { return L10n.s("Umwandeln…") }
         return L10n.s("Anlegen")
     }
 
@@ -107,6 +152,7 @@ struct ConversionView: View {
                             Text(label).tag(label)
                         }
                     }
+                    .disabled(original != nil)
                     TextField("Name", text: $name)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -123,7 +169,7 @@ struct ConversionView: View {
                 } footer: {
                     Text(isRemote
                         ? L10n.s("Die Reservierung wird über IServ auf dem TFK Router gespeichert und gilt sofort.")
-                        : L10n.s("Die Reservierung wird direkt auf dem TFK Router angelegt und gilt sofort."))
+                        : L10n.s("Die Reservierung wird direkt auf dem TFK Router gespeichert und gilt sofort."))
                 }
                 .disabled(isSaving || model.isWriting)
 
@@ -152,7 +198,7 @@ struct ConversionView: View {
                     }
                 }
             }
-            .navigationTitle("Dynamisches Lease in statisch umwandeln")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -182,6 +228,25 @@ struct ConversionView: View {
             } message: {
                 Text(verbatim: "\(name) · \(ip) · \(mac) · \(network)")
             }
+            .sheet(item: $blocker, onDismiss: { Task { await reviewAgain() } }) { editor in
+                ConversionView(editor: editor)
+            }
+            .confirmationDialog(
+                "Dieses statische Lease auf dem TFK Router wirklich löschen?",
+                isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }),
+                titleVisibility: .visible,
+                presenting: deleteTarget
+            ) { lease in
+                Button("Lease löschen", role: .destructive) {
+                    Task {
+                        _ = await model.deleteReservation(lease)
+                        await reviewAgain()
+                    }
+                }
+                Button("Abbrechen", role: .cancel) {}
+            } message: { lease in
+                Text(verbatim: "\(lease.hostname) · \(lease.ip) · \(lease.mac)")
+            }
             .task {
                 ensureNetwork()
                 if !isRemote, snapshot == nil {
@@ -203,11 +268,7 @@ struct ConversionView: View {
     private func ensureNetwork() {
         let networks = model.availableNetworks
         if !networks.contains(network) {
-            if let sourceNetwork = networks.first(where: { $0 == source.network }) {
-                network = sourceNetwork
-            } else {
-                network = networks.first ?? network
-            }
+            network = networks.first ?? network
         }
     }
 
@@ -215,11 +276,22 @@ struct ConversionView: View {
 
     @ViewBuilder
     private var directConflictSections: some View {
+        if let directProblem, original != nil || review?.hasConflict != true {
+            Section {
+                Text(AppModel.message(for: directProblem))
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
+        }
         if let review, review.hasConflict {
             Section {
-                if review.exists != nil {
-                    Label("Bereits reserviert", systemImage: "checkmark.circle")
-                        .foregroundStyle(.secondary)
+                if let owner = review.exists {
+                    conflictRow(
+                        title: L10n.s("Bereits reserviert"),
+                        owner: owner,
+                        suggestion: nil,
+                        adopt: nil
+                    )
                 }
                 if let owner = review.ipOwner {
                     conflictRow(
@@ -250,7 +322,7 @@ struct ConversionView: View {
             } header: {
                 Text("Konflikte")
             } footer: {
-                Text("Erst nach dem Beheben der Konflikte lässt sich die Reservierung anlegen.")
+                Text("Das störende Lease bearbeiten oder löschen oder hier andere Werte eintragen.")
             }
         }
     }
@@ -261,7 +333,8 @@ struct ConversionView: View {
     private var remoteSections: some View {
         if let report = remoteReport {
             if report.exists != nil || report.ip != nil || report.name != nil || report.mac != nil
-                || report.leaseValid == false || remoteReviewError != nil {
+                || report.leaseValid == false || remoteReviewError != nil
+                || (original != nil && report.update?.ok != true) {
                 Section {
                     if let exists = report.exists {
                         conflictRow(
@@ -302,7 +375,7 @@ struct ConversionView: View {
                             .font(.footnote)
                             .foregroundStyle(.red)
                     }
-                    if let target = report.target, report.targetOnNetwork == true {
+                    if let target = report.target, report.targetOnNetwork == true, original == nil {
                         Text(L10nF(
                             "Bestehende Reservierung aktualisieren · {}",
                             "\(target.name) · \(target.ip) · \(target.mac)"
@@ -310,14 +383,14 @@ struct ConversionView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     }
-                    if !canAddRemote, let error = report.add?.error, !error.isEmpty,
+                    if original == nil, !canAddRemote, let error = report.add?.error, !error.isEmpty,
                        report.targetOnNetwork != true || remoteAction == .add {
                         Text(error)
                             .font(.footnote)
                             .foregroundStyle(.red)
                     }
                     if !canUpdateRemote, let error = report.update?.error, !error.isEmpty,
-                       report.targetOnNetwork == true, remoteAction == .update {
+                       original != nil || (report.targetOnNetwork == true && remoteAction == .update) {
                         Text(error)
                             .font(.footnote)
                             .foregroundStyle(.red)
@@ -325,12 +398,16 @@ struct ConversionView: View {
                 } header: {
                     Text("Konflikte")
                 } footer: {
-                    Text("Erst nach dem Beheben der Konflikte lässt sich die Reservierung anlegen.")
+                    Text("Das störende Lease bearbeiten oder löschen oder hier andere Werte eintragen.")
                 }
             }
 
             Section {
-                if canAddRemote && canUpdateRemote {
+                if original != nil {
+                    Text(verbatim: report.update?.description ?? "")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else if canAddRemote && canUpdateRemote {
                     Picker("Aktion", selection: $remoteAction) {
                         Text("Hinzufügen").tag(RemoteMoveAction.add)
                         Text("Aktualisieren").tag(RemoteMoveAction.update)
@@ -340,7 +417,7 @@ struct ConversionView: View {
                     Text("Statischen Eintrag aktualisieren")
                         .font(.footnote)
                 }
-                if canUpdateRemote && (remoteAction == .update || !canAddRemote) {
+                if original == nil && canUpdateRemote && (remoteAction == .update || !canAddRemote) {
                     Toggle("IP aktualisieren", isOn: $updateIP)
                     Toggle("MAC aktualisieren", isOn: $updateMAC)
                     if let description = report.update?.description, !description.isEmpty {
@@ -349,7 +426,7 @@ struct ConversionView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                if canAddRemote && (remoteAction == .add || !canUpdateRemote),
+                if original == nil && canAddRemote && (remoteAction == .add || !canUpdateRemote),
                    let description = report.add?.description, !description.isEmpty {
                     Text(description)
                         .font(.caption)
@@ -404,6 +481,16 @@ struct ConversionView: View {
                 Button(suggestion, action: adopt)
                     .font(.footnote)
             }
+            if let lease = model.managedLease(matching: owner) {
+                HStack(spacing: 16) {
+                    Button("Bearbeiten") { blocker = .edit(lease) }
+                    Button("Löschen", role: .destructive) { deleteTarget = lease }
+                }
+                .font(.footnote)
+                // Without a style of their own, all buttons of a form row fire together.
+                .buttonStyle(.borderless)
+                .disabled(isSaving || model.isWriting)
+            }
         }
         .padding(.vertical, 2)
     }
@@ -420,15 +507,18 @@ struct ConversionView: View {
 
     private func remoteRequest(action: String? = nil) -> RemoteLeaseMoveRequest? {
         guard let index = model.remoteNetworkIndex(for: network) else { return nil }
-        return RemoteLeaseMoveRequest(
+        var request = RemoteLeaseMoveRequest(
             network: index,
             name: name.trimmingCharacters(in: .whitespacesAndNewlines),
             ip: ip.trimmingCharacters(in: .whitespacesAndNewlines),
             mac: mac.trimmingCharacters(in: .whitespacesAndNewlines),
             updateIP: updateIP,
             updateMAC: updateMAC,
-            action: action
+            action: action,
+            original: original.map { RemoteLeaseDTO(name: $0.hostname, ip: $0.ip, mac: $0.mac) }
         )
+        request.iface = model.remoteInterface(at: index)
+        return request
     }
 
     private func runRemoteReview() async {
@@ -445,6 +535,7 @@ struct ConversionView: View {
             guard !Task.isCancelled else { return }
             remoteReport = report
             remoteReviewError = nil
+            guard original == nil else { return }
             if remoteAction == .add && !canAddRemote && canUpdateRemote {
                 remoteAction = .update
             } else if remoteAction == .update && !canUpdateRemote && canAddRemote {
@@ -478,10 +569,20 @@ struct ConversionView: View {
     }
 
     private func saveDirect() async {
-        guard let change else { return }
-        let saved = await model.applyReservation(change)
-        if saved {
+        if await model.saveReservation(draft, action: action) {
             dismiss()
+        } else {
+            // Something may have changed on the router meanwhile.
+            await reviewAgain()
+        }
+    }
+
+    /// Check the entered values again after the reservations changed.
+    private func reviewAgain() async {
+        if isRemote {
+            await runRemoteReview()
+        } else {
+            snapshot = await model.conversionSnapshot()
         }
     }
 }
