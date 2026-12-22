@@ -599,7 +599,9 @@ struct InventoryView: View {
             remoteCompareError = L10n.s("Netz nicht gefunden.")
             return
         }
-        await runRemoteCompare(payload: .iserv(network: index))
+        var payload = RemoteInventorySourcePayload.iserv(network: index)
+        payload.iface = model.remoteInterface(at: index)
+        await runRemoteCompare(payload: payload)
     }
 
     private func compareRemoteFile() async {
@@ -611,7 +613,9 @@ struct InventoryView: View {
             showsRemoteFileImporter = true
             return
         }
-        await runRemoteCompare(payload: .csvData(data, network: index, label: remoteFileName))
+        var payload = RemoteInventorySourcePayload.csvData(data, network: index, label: remoteFileName)
+        payload.iface = model.remoteInterface(at: index)
+        await runRemoteCompare(payload: payload)
     }
 
     private func compareRemotePaste() async {
@@ -621,7 +625,9 @@ struct InventoryView: View {
         }
         let text = remotePasteText
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        await runRemoteCompare(payload: .csvText(text, network: index, label: L10n.s("Eingefügte CSV")))
+        var payload = RemoteInventorySourcePayload.csvText(text, network: index, label: L10n.s("Eingefügte CSV"))
+        payload.iface = model.remoteInterface(at: index)
+        await runRemoteCompare(payload: payload)
     }
 
     private func runRemoteCompare(payload: RemoteInventorySourcePayload) async {
@@ -773,7 +779,9 @@ struct InventoryView: View {
             guard let url = try result.get().first else { return }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            let text = try String(contentsOf: url, encoding: .utf8)
+            guard let text = InventoryCSV.decode(try Data(contentsOf: url)) else {
+                throw CocoaError(.fileReadInapplicableStringEncoding)
+            }
             model.importInventory(text, name: url.lastPathComponent, network: network, role: role)
         } catch {
             model.inventoryError = AppModel.message(for: error)

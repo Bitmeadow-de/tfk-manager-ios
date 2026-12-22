@@ -40,6 +40,7 @@ struct LeasesView: View {
     @State private var exportedFile: ExportedFile?
     @State private var exportError: String?
     @State private var isExporting = false
+    @State private var showsNetworks = false
 
     var body: some View {
         List {
@@ -71,6 +72,7 @@ struct LeasesView: View {
                         .foregroundStyle(.red)
                 }
             }
+            networkNotice
             networkSection
         }
         .listStyle(.insetGrouped)
@@ -103,6 +105,9 @@ struct LeasesView: View {
         .toolbar { toolbar }
         .sheet(isPresented: $showsRanges) {
             AddressRangesView()
+        }
+        .sheet(isPresented: $showsNetworks) {
+            NetworkAssignmentView()
         }
         .sheet(item: $conversionTarget) { lease in
             ConversionView(source: lease)
@@ -193,6 +198,32 @@ struct LeasesView: View {
     }
 
     // MARK: - Sections
+
+    @ViewBuilder
+    private var networkNotice: some View {
+        if !model.isRemoteMode, model.leases != nil, let networks = model.routerNetworks {
+            if !networks.confirmed {
+                assignmentNotice(L10n.s("Die Netze konnten auf dem TFK Router nicht automatisch erkannt werden. Änderungen sind gesperrt, bis die Zuordnung bestätigt ist."), warning: true)
+            } else if !networks.ambiguous.isEmpty {
+                assignmentNotice(L10nF("Mehrere Schnittstellen passen zu: {}. Bitte die richtige auswählen.", names(networks.ambiguous)), warning: true)
+            } else if !networks.missing.isEmpty {
+                assignmentNotice(L10nF("Auf dem TFK Router nicht gefunden: {}", names(networks.missing)), warning: false)
+            }
+        }
+    }
+
+    private func names(_ networks: [LeaseNetwork]) -> String {
+        networks.map(\.rawValue).joined(separator: ", ")
+    }
+
+    private func assignmentNotice(_ text: String, warning: Bool) -> some View {
+        Section {
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(warning ? Color.orange : Color.secondary)
+            Button("Netze zuordnen…") { showsNetworks = true }
+        }
+    }
 
     @ViewBuilder
     private var networkSection: some View {

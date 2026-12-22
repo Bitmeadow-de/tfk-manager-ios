@@ -2,11 +2,15 @@ import Foundation
 import TFKManagerCore
 
 /// Everything the app needs from an appliance connection. The direct OPNsense session is one
-/// implementation; a delegated `tfk-manager-server` backend can be added without touching the
-/// screens or the app state.
+/// implementation; the IServ remote mode lives in `RemoteIntegration`.
 protocol ApplianceBackend: AnyObject, Sendable {
     var origin: URL { get }
     var username: String { get }
+
+    /// Which interface of this router carries which network, as far as known.
+    var networks: RouterNetworks { get }
+    /// Store a manual assignment; `nil` returns to automatic detection.
+    func chooseNetworks(_ choice: [LeaseNetwork: String]?)
 
     func loadLeases() async throws -> ApplianceLeases
     func loadReservationSnapshot() async throws -> ReservationSnapshot

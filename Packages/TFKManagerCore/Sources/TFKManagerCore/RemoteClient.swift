@@ -656,7 +656,7 @@ public actor RemoteClient {
     }
 
     public func applyMove(_ move: RemoteLeaseMoveRequest, action: String) async throws -> RemoteMoveApplyResponse {
-        let request = RemoteLeaseMoveRequest(
+        var request = RemoteLeaseMoveRequest(
             network: move.network,
             name: move.name,
             ip: move.ip,
@@ -666,6 +666,7 @@ public actor RemoteClient {
             action: action,
             original: move.original
         )
+        request.iface = move.iface
         return try await post(
             "leases/move/apply",
             body: request,

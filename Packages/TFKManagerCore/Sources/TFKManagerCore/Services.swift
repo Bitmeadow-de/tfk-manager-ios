@@ -43,12 +43,13 @@ public enum ServiceParserError: Error, Equatable {
 }
 
 public enum ServiceParser {
-    /// Service IDs go into a URL path: one plain segment only, so `/` and `..` cannot change it.
+    /// Service IDs go into a URL path: plain segments such as `dpinger/WAN`, never `..`.
     public static func isValidID(_ id: String) -> Bool {
-        guard !id.isEmpty, id != ".", id != ".." else { return false }
-        return id.allSatisfy { character in
-            character.isASCII && (character.isLetter || character.isNumber
-                || "_.-".contains(character))
+        id.split(separator: "/", omittingEmptySubsequences: false).allSatisfy { segment in
+            !segment.isEmpty && segment != "." && segment != ".." && segment.allSatisfy { character in
+                character.isASCII && (character.isLetter || character.isNumber
+                    || "_.-".contains(character))
+            }
         }
     }
 

@@ -35,3 +35,30 @@ enum RangeStore {
         "ranges.\(origin.absoluteString)"
     }
 }
+
+/// Manual network assignment per appliance origin; nothing stored means automatic detection.
+enum NetworkChoiceStore {
+    static func load(origin: URL) -> [LeaseNetwork: String]? {
+        guard let stored = UserDefaults.standard.dictionary(forKey: key(origin)) as? [String: String] else {
+            return nil
+        }
+        var choice: [LeaseNetwork: String] = [:]
+        for (label, iface) in stored {
+            if let network = LeaseNetwork(rawValue: label) { choice[network] = iface }
+        }
+        return choice
+    }
+
+    static func save(_ choice: [LeaseNetwork: String]?, origin: URL) {
+        guard let choice else {
+            UserDefaults.standard.removeObject(forKey: key(origin))
+            return
+        }
+        let stored = Dictionary(uniqueKeysWithValues: choice.map { ($0.key.rawValue, $0.value) })
+        UserDefaults.standard.set(stored, forKey: key(origin))
+    }
+
+    private static func key(_ origin: URL) -> String {
+        "networks.\(origin.absoluteString)"
+    }
+}

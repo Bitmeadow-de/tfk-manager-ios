@@ -420,7 +420,7 @@ struct ConversionView: View {
 
     private func remoteRequest(action: String? = nil) -> RemoteLeaseMoveRequest? {
         guard let index = model.remoteNetworkIndex(for: network) else { return nil }
-        return RemoteLeaseMoveRequest(
+        var request = RemoteLeaseMoveRequest(
             network: index,
             name: name.trimmingCharacters(in: .whitespacesAndNewlines),
             ip: ip.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -429,6 +429,8 @@ struct ConversionView: View {
             updateMAC: updateMAC,
             action: action
         )
+        request.iface = model.remoteInterface(at: index)
+        return request
     }
 
     private func runRemoteReview() async {

@@ -7,6 +7,6 @@ let package = Package(
     products: [.library(name: "TFKManagerCore", targets: ["TFKManagerCore"])],
     targets: [
         .target(name: "TFKManagerCore"),
-        .testTarget(name: "TFKManagerCoreTests", dependencies: ["TFKManagerCore"])
+        .testTarget(name: "TFKManagerCoreTests", dependencies: ["TFKManagerCore"], resources: [.copy("Fixtures")])
     ]
 )

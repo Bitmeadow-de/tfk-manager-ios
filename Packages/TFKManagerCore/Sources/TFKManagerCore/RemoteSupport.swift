@@ -148,6 +148,7 @@ public struct RemoteMappedVLAN: Equatable, Sendable {
     public let iface: String
     public let aliases: [String]
     public let appNetwork: LeaseNetwork?
+    public let isAvailable: Bool
 }
 
 public enum RemoteVLANMapper {
@@ -222,7 +223,8 @@ public enum RemoteVLANMapper {
                 rawLabel: rawLabel,
                 iface: ifaceToken,
                 aliases: vlan.aliasList,
-                appNetwork: matched
+                appNetwork: matched,
+                isAvailable: vlan.available ?? true
             ))
         }
         return result
@@ -238,7 +240,10 @@ public enum RemoteVLANMapper {
         }) {
             return vlan.label
         }
-        if let known = knownNetwork(for: trimmed) {
+        // With a server list, an id such as `opt4` that is not in it is some other network here.
+        let isForeignID = !mapped.isEmpty
+            && RouterNetworks.usualInterfaces.values.contains(trimmed.lowercased())
+        if !isForeignID, let known = knownNetwork(for: trimmed) {
             return known.rawValue
         }
         return trimmed.isEmpty ? "Unbekannt" : trimmed

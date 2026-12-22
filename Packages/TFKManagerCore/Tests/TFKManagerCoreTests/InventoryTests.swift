@@ -26,6 +26,20 @@ struct InventoryTests {
         #expect(ignored[2].reason.contains("invalid MAC"))
     }
 
+    @Test func trimsFieldsAndKeepsLineNumbersAcrossBlankLinesAndQuotedBreaks() throws {
+        let text = "Name ; IP ; MAC\r\n\r\n PC01 ; 10.0.0.1 ;00:11:22:33:44:55 \r\n\"Raum\n2\";10.0.0.2;00:11:22:33:44:56\r\nX;bad;00:11:22:33:44:57\r\n"
+        let (rows, ignored) = try InventoryCSV.parse(text)
+        #expect(rows.first == InventoryEntry(name: "PC01", ip: "10.0.0.1", mac: "00:11:22:33:44:55"))
+        #expect(rows.last?.name == "Raum\n2")
+        #expect(ignored.map(\.line) == [6])
+    }
+
+    @Test func readsExcelFilesInWindows1252() throws {
+        let bytes = Data([0x4E, 0x61, 0x6D, 0x65, 0x3B, 0xFC]) // "Name;ü"
+        #expect(InventoryCSV.decode(bytes) == "Name;ü")
+        #expect(InventoryCSV.decode(Data("Name;ü".utf8)) == "Name;ü")
+    }
+
     @Test func rejectsAFileWithoutTheRequiredHeaders() {
         #expect(throws: InventoryCSVError.missingColumn("Name")) {
             try InventoryCSV.parse("IP;MAC\n10.0.0.1;00:11:22:33:44:55\n")

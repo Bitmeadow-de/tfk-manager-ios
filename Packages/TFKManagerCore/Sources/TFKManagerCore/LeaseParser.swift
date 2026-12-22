@@ -21,49 +21,23 @@ public enum LeaseParserError: Error, Equatable, LocalizedError, Sendable {
 }
 
 public enum LeaseParser {
-    private static let networkBuckets: [(label: String, aliases: [String], required: Bool)] = [
-        ("Grünes Netz", ["lan", "Gruen"], true),
-        ("BYOD", ["opt4", "WLANBYOD"], true),
-        ("Peripherie", ["opt10", "Peripherie"], false)
-    ]
+    /// A recognised network without a bucket means a broken reply, except for Peripherie, which
+    /// older appliances leave out.
+    private static func isRequired(_ network: LeaseNetwork, _ networks: RouterNetworks) -> Bool {
+        network != .peripherals && networks.confirmed && networks.ifaces[network] != nil
+    }
 
-    public static func parseStatic(_ data: Data) throws -> [Lease] {
-        let json: Any
-        do {
-            json = try JSONSerialization.jsonObject(with: data)
-        } catch {
-            throw LeaseParserError.invalidJSON
-        }
-        guard let rootObject = json as? [String: Any] else {
-            throw LeaseParserError.invalidJSON
-        }
-        let root = (value(in: rootObject, keys: ["rows"]) as? [String: Any]) ?? rootObject
-        var result: [Lease] = []
-        var seen = Set<String>()
-
-        for network in networkBuckets {
-            var found = false
-            for alias in network.aliases {
-                guard let bucket = value(in: root, keys: [alias]) else { continue }
-                found = true
-                let collection: Any
-                if let object = bucket as? [String: Any], let leases = value(in: object, keys: ["leases"]) {
-                    collection = leases
-                } else {
-                    collection = bucket
-                }
-                try collectStatic(collection, network: network.label, into: &result, seen: &seen)
-            }
-            if network.required && !found {
-                throw LeaseParserError.missingStaticNetwork(network.label)
-            }
-        }
-        return result
+    public static func parseStatic(_ data: Data, networks: RouterNetworks = .usual) throws -> [Lease] {
+        let snapshot = try parseReservationSnapshot(data, networks: networks)
+        return LeaseNetwork.allCases.flatMap { snapshot.managed[$0.rawValue] ?? [] }
     }
 
     /// Snapshot used for conversion reviews: managed networks plus every other interface, so a
     /// draft cannot silently duplicate a MAC or IP elsewhere on the appliance.
-    public static func parseReservationSnapshot(_ data: Data) throws -> ReservationSnapshot {
+    public static func parseReservationSnapshot(
+        _ data: Data,
+        networks: RouterNetworks = .usual
+    ) throws -> ReservationSnapshot {
         let json: Any
         do {
             json = try JSONSerialization.jsonObject(with: data)
@@ -85,24 +59,27 @@ public enum LeaseParser {
             } else {
                 collection = bucket
             }
-            let label = networkBuckets.first { $0.aliases.contains { $0.caseInsensitiveCompare(key) == .orderedSame } }?.label
+            let label = networks.network(for: key)?.rawValue
             let network = label ?? key
             var collected: [Lease] = []
             var seen = Set<String>()
-            try collectStatic(collection, network: network, into: &collected, seen: &seen)
+            // Other interfaces only feed conflict checks: skip rows that cannot conflict.
+            try collectStatic(collection, network: network, strict: label != nil, into: &collected, seen: &seen)
             if let label {
                 managed[label, default: []].append(contentsOf: collected)
             } else {
                 other.append(contentsOf: collected)
             }
         }
-        for network in networkBuckets where network.required && managed[network.label] == nil {
-            throw LeaseParserError.missingStaticNetwork(network.label)
+        for network in LeaseNetwork.allCases
+        where isRequired(network, networks) && managed[network.rawValue] == nil {
+            throw LeaseParserError.missingStaticNetwork(network.rawValue)
         }
         return ReservationSnapshot(managed: managed, other: other)
     }
 
-    public static func parseDynamic(_ data: Data) throws -> [Lease] {        let json: Any
+    public static func parseDynamic(_ data: Data, networks: RouterNetworks = .usual) throws -> [Lease] {
+        let json: Any
         do {
             json = try JSONSerialization.jsonObject(with: data)
         } catch {
@@ -124,7 +101,7 @@ public enum LeaseParser {
             let key = "\(iface.lowercased())|\(ip)|\(mac)"
             guard seen.insert(key).inserted else { continue }
             result.append(Lease(
-                network: LeaseNetwork.label(for: iface),
+                network: networks.network(for: iface)?.rawValue ?? iface,
                 ip: ip,
                 mac: mac,
                 hostname: string(in: object, keys: ["hostname"]),
@@ -139,12 +116,13 @@ public enum LeaseParser {
     private static func collectStatic(
         _ node: Any,
         network: String,
+        strict: Bool,
         into result: inout [Lease],
         seen: inout Set<String>
     ) throws {
         if let array = node as? [Any] {
             for item in array {
-                try collectStatic(item, network: network, into: &result, seen: &seen)
+                try collectStatic(item, network: network, strict: strict, into: &result, seen: &seen)
             }
             return
         }
@@ -153,6 +131,7 @@ public enum LeaseParser {
         let mac = string(in: object, keys: ["mac"]).uppercased()
         if !ip.isEmpty || !mac.isEmpty {
             guard !ip.isEmpty, !mac.isEmpty, isIPv4(ip) else {
+                if !strict { return }
                 throw LeaseParserError.invalidStaticLease
             }
             let key = "\(network)|\(ip)|\(mac)"
@@ -168,12 +147,12 @@ public enum LeaseParser {
             return
         }
         if let leases = value(in: object, keys: ["leases"]) {
-            try collectStatic(leases, network: network, into: &result, seen: &seen)
+            try collectStatic(leases, network: network, strict: strict, into: &result, seen: &seen)
             return
         }
         for child in object.values {
             if child is [String: Any] || child is [Any] {
-                try collectStatic(child, network: network, into: &result, seen: &seen)
+                try collectStatic(child, network: network, strict: strict, into: &result, seen: &seen)
             }
         }
     }
