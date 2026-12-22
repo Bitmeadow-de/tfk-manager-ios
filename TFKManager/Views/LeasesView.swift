@@ -34,7 +34,8 @@ struct LeasesView: View {
     @Environment(AppModel.self) private var model
     @State private var searchText = ""
     @State private var showsRanges = false
-    @State private var conversionTarget: Lease?
+    @State private var editor: LeaseEditor?
+    @State private var deleteTarget: Lease?
     @State private var network: String = LeaseNetwork.green.rawValue
     @State private var kindFilter: LeaseKindFilter = .all
     @State private var exportedFile: ExportedFile?
@@ -90,9 +91,9 @@ struct LeasesView: View {
             ensureNetworkSelection()
             if model.leases == nil { await model.refreshLeases() }
             #if DEBUG
-            if conversionTarget == nil,
+            if editor == nil,
                ProcessInfo.processInfo.arguments.contains("-demoConversion") {
-                conversionTarget = model.leases?.dynamicLeases.first
+                editor = model.leases?.dynamicLeases.first.map(LeaseEditor.move)
             }
             if ProcessInfo.processInfo.arguments.contains("-demoBYOD") {
                 network = LeaseNetwork.byod.rawValue
@@ -109,8 +110,21 @@ struct LeasesView: View {
         .sheet(isPresented: $showsNetworks) {
             NetworkAssignmentView()
         }
-        .sheet(item: $conversionTarget) { lease in
-            ConversionView(source: lease)
+        .sheet(item: $editor) { editor in
+            ConversionView(editor: editor)
+        }
+        .confirmationDialog(
+            "Dieses statische Lease auf dem TFK Router wirklich löschen?",
+            isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }),
+            titleVisibility: .visible,
+            presenting: deleteTarget
+        ) { lease in
+            Button("Lease löschen", role: .destructive) {
+                Task { _ = await model.deleteReservation(lease) }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { lease in
+            Text(verbatim: "\(lease.hostname) · \(lease.ip) · \(lease.mac)")
         }
         .sheet(item: $exportedFile) { file in
             NavigationStack {
@@ -239,16 +253,8 @@ struct LeasesView: View {
             } else {
                 ForEach(leases) { lease in
                     LeaseRow(lease: lease)
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            if lease.kind == .dynamic {
-                                Button {
-                                    conversionTarget = lease
-                                } label: {
-                                    Label("In statisch umwandeln", systemImage: "pin")
-                                }
-                                .tint(.indigo)
-                            }
-                        }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) { actions(for: lease) }
+                        .contextMenu { actions(for: lease) }
                 }
             }
         } header: {
@@ -263,6 +269,31 @@ struct LeasesView: View {
             if !leases.isEmpty, leases.count != totalInNetwork {
                 Text(verbatim: "\(leases.count) \(L10n.s("von")) \(totalInNetwork)")
             }
+        }
+    }
+
+    @ViewBuilder
+    private func actions(for lease: Lease) -> some View {
+        if lease.kind == .dynamic {
+            Button {
+                editor = .move(lease)
+            } label: {
+                Label("In statisch umwandeln", systemImage: "pin")
+            }
+            .tint(.indigo)
+        } else {
+            Button(role: .destructive) {
+                deleteTarget = lease
+            } label: {
+                Label("Löschen", systemImage: "trash")
+            }
+            .tint(.red)
+            Button {
+                editor = .edit(lease)
+            } label: {
+                Label("Bearbeiten", systemImage: "pencil")
+            }
+            .tint(.indigo)
         }
     }
 
@@ -391,6 +422,15 @@ struct LeasesView: View {
             } label: {
                 Image(systemName: "person.crop.circle")
             }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button {
+                editor = .create(network: network)
+            } label: {
+                Image(systemName: "plus")
+            }
+            .disabled(model.leases == nil || model.isWriting)
+            .accessibilityLabel("Neues statisches Lease anlegen")
         }
         ToolbarItem(placement: .topBarTrailing) {
             Button {
