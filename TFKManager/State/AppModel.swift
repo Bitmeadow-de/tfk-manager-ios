@@ -647,7 +647,9 @@ final class AppModel {
         return ReservationSnapshot(managed: managed)
     }
 
-    func applyReservation(_ change: ReservationChange) async -> Bool {
+    /// Create, change or delete one reservation (direct mode). The check is repeated on fresh
+    /// reservations right before writing.
+    func saveReservation(_ draft: ReservationDraft, action: ReservationPreparation.Action) async -> Bool {
         guard let api = connection?.api else {
             writeError = L10n.s("Im Demo-Modus wird nichts auf den TFK Router geschrieben.")
             return false
@@ -658,10 +660,14 @@ final class AppModel {
         writeMessage = nil
         defer { isWriting = false }
         do {
+            let current = try await api.loadReservationSnapshot()
+            let change = try ReservationPreparation.prepare(draft: draft, action: action, snapshot: current)
             try await api.applyReservation(change)
             recordRun(["OK · " + Self.describe(change)])
             await refreshLeases()
-            writeMessage = L10n.s("Reservierung gespeichert.")
+            writeMessage = change.path == "del_static_lease"
+                ? L10n.s("Lease gelöscht.")
+                : L10n.s("Reservierung gespeichert.")
             return true
         } catch {
             writeError = Self.message(for: error)
@@ -670,6 +676,45 @@ final class AppModel {
             }
             return false
         }
+    }
+
+    /// Delete one reservation, directly or through IServ. Sets `writeError` when it fails.
+    func deleteReservation(_ lease: Lease) async -> Bool {
+        var draft = ReservationDraft.from(dynamic: lease)
+        draft.original = lease
+        guard isRemoteMode else { return await saveReservation(draft, action: .delete) }
+        guard !isWriting else { return false }
+        isWriting = true
+        writeError = nil
+        writeMessage = nil
+        defer { isWriting = false }
+        guard let index = remoteNetworkIndex(for: lease.network) else {
+            writeError = L10n.s("Netz nicht gefunden.")
+            return false
+        }
+        let values = RemoteLeaseDTO(name: lease.hostname, ip: lease.ip, mac: lease.mac)
+        var request = RemoteLeaseMoveRequest(
+            network: index, name: values.name, ip: values.ip, mac: values.mac, original: values
+        )
+        request.iface = remoteInterface(at: index)
+        do {
+            _ = try await applyRemoteLeaseMove(request, action: "delete")
+            writeMessage = L10n.s("Lease gelöscht.")
+            return true
+        } catch is CancellationError {
+            return false
+        } catch {
+            writeError = Self.message(for: error)
+            return false
+        }
+    }
+
+    /// The listed static lease with these values, if it is in a network this app manages.
+    func managedLease(matching lease: Lease) -> Lease? {
+        let rows = (leases?.staticReservations ?? []).filter {
+            $0.isSameReservation(as: lease) && availableNetworks.contains($0.network)
+        }
+        return rows.first { $0.network == lease.network } ?? rows.first
     }
 
     /// Existing reservations as leases, for the batch precheck.
@@ -910,6 +955,18 @@ final class AppModel {
                 return L10n.s("Der TFK Router hat die Änderung abgelehnt.") + " (\(detail))"
             case .uncertain(let detail):
                 return L10n.s("Unklar, ob die Änderung gespeichert wurde. Leases aktualisieren.") + " (\(detail))"
+            }
+        }
+        if let error = error as? ReservationDraftError {
+            switch error {
+            case .missingHostname: return L10n.s("Hostnamen eingeben.")
+            case .invalidMAC: return L10n.s("Gültige MAC-Adresse eingeben.")
+            case .invalidIP: return L10n.s("Gültige IPv4-Adresse eingeben.")
+            case .conflict: return L10n.s("Für dieses Lease existiert bereits ein statisches Lease. Aktuelle Werte prüfen.")
+            case .noUpdateSelection: return L10n.s("IP oder MAC zum Aktualisieren auswählen.")
+            case .staleReservation: return L10n.s("Das ausgewählte statische Lease hat sich geändert oder gehört zu einer anderen Schnittstelle.")
+            case .duplicateValue: return L10n.s("Ein anderes statisches Lease verwendet einen ausgewählten Wert.")
+            case .ambiguousMAC: return L10n.s("Diese MAC-Adresse ist im Netz mehrfach reserviert. Bitte zuerst einen der Einträge löschen.")
             }
         }
         if error is UpdatesParserError {

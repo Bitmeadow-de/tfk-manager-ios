@@ -760,6 +760,17 @@
         }
       }
     },
+    "Bearbeiten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        }
+      }
+    },
     "Beim Entkoppeln wird der Zugang dieses Geräts auf dem IServ widerrufen und die Tokens werden aus dem Schlüsselbund gelöscht.": {
       "extractionState": "manual",
       "localizations": {
@@ -1053,6 +1064,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "The appliance certificate is not trusted."
+          }
+        }
+      }
+    },
+    "Das ausgewählte statische Lease hat sich geändert oder gehört zu einer anderen Schnittstelle.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected static reservation has changed or belongs to another interface."
+          }
+        }
+      }
+    },
+    "Das störende Lease bearbeiten oder löschen oder hier andere Werte eintragen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit or delete the lease in the way, or enter other values here."
           }
         }
       }
@@ -1695,6 +1728,17 @@
         }
       }
     },
+    "Die Reservierung wird direkt auf dem TFK Router gespeichert und gilt sofort.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The reservation is saved directly on the TFK Router and applies immediately."
+          }
+        }
+      }
+    },
     "Die Reservierung wird über IServ auf dem TFK Router gespeichert und gilt sofort.": {
       "extractionState": "manual",
       "localizations": {
@@ -2003,6 +2047,17 @@
         }
       }
     },
+    "Diese MAC-Adresse ist im Netz mehrfach reserviert. Bitte zuerst einen der Einträge löschen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This MAC address is reserved more than once in this network. Delete one of the entries first."
+          }
+        }
+      }
+    },
     "Diese Reservierung existiert bereits.": {
       "extractionState": "manual",
       "localizations": {
@@ -2076,6 +2131,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "This log cannot be read on the appliance."
+          }
+        }
+      }
+    },
+    "Dieses statische Lease auf dem TFK Router wirklich löschen?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Really delete this static lease on the TFK Router?"
           }
         }
       }
@@ -2208,6 +2274,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "A batch was interrupted. Continue it or cancel it so the abort is recorded in the history."
+          }
+        }
+      }
+    },
+    "Ein anderes statisches Lease verwendet einen ausgewählten Wert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another static reservation owns a selected value."
           }
         }
       }
@@ -2619,6 +2696,17 @@
         }
       }
     },
+    "Für dieses Lease existiert bereits ein statisches Lease. Aktuelle Werte prüfen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A static reservation conflicts with this lease. Review the current values."
+          }
+        }
+      }
+    },
     "Gekoppelte Geräte können auch in der IServ-Weboberfläche unter „Geräte“ widerrufen werden.": {
       "extractionState": "manual",
       "localizations": {
@@ -3015,6 +3103,28 @@
         }
       }
     },
+    "Gültige IPv4-Adresse eingeben.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid IPv4 address."
+          }
+        }
+      }
+    },
+    "Gültige MAC-Adresse eingeben.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid MAC address."
+          }
+        }
+      }
+    },
     "Herabgestuft": {
       "extractionState": "manual",
       "localizations": {
@@ -3055,6 +3165,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add creates new reservations, Delete removes reservations no longer in the incoming list. Conflicts are updated."
+          }
+        }
+      }
+    },
+    "Hostnamen eingeben.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a hostname."
           }
         }
       }
@@ -3110,6 +3231,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "IP already in use"
+          }
+        }
+      }
+    },
+    "IP oder MAC zum Aktualisieren auswählen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select IP or MAC to update."
           }
         }
       }
@@ -3906,6 +4038,28 @@
         }
       }
     },
+    "Lease aktualisieren": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update lease"
+          }
+        }
+      }
+    },
+    "Lease gelöscht.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lease deleted."
+          }
+        }
+      }
+    },
     "Lease geändert: {}. Leases aktualisieren und den Stapel erneut vorbereiten.": {
       "extractionState": "manual",
       "localizations": {
@@ -3913,6 +4067,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lease changed: {}. Refresh leases and prepare the batch again."
+          }
+        }
+      }
+    },
+    "Lease löschen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete lease"
           }
         }
       }
@@ -4441,6 +4606,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Retry in"
+          }
+        }
+      }
+    },
+    "Neues statisches Lease anlegen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New static lease"
           }
         }
       }
@@ -5519,6 +5695,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Update static entry"
+          }
+        }
+      }
+    },
+    "Statisches Lease bearbeiten": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit static lease"
           }
         }
       }
