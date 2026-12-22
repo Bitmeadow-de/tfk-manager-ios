@@ -37,8 +37,26 @@ struct RemoteOperationError: LocalizedError, Sendable {
     }
 }
 
+final class RemoteSessionRedirectDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        guard let original = task.originalRequest?.url, let next = request.url,
+              RemoteOrigin.allowsRedirect(from: original, to: next) else {
+            completionHandler(nil)
+            return
+        }
+        completionHandler(request)
+    }
+}
+
 /// No-cookie URLSession for the remote API. ATS and system TLS validation stay untouched.
 final class URLSessionRemoteTransport: RemoteTransport, @unchecked Sendable {
+    private let redirectDelegate: RemoteSessionRedirectDelegate
     private let session: URLSession
 
     init() {
@@ -51,7 +69,9 @@ final class URLSessionRemoteTransport: RemoteTransport, @unchecked Sendable {
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 60
         configuration.timeoutIntervalForResource = 120
-        session = URLSession(configuration: configuration)
+        let redirect = RemoteSessionRedirectDelegate()
+        redirectDelegate = redirect
+        session = URLSession(configuration: configuration, delegate: redirect, delegateQueue: nil)
     }
 
     func send(_ request: RemoteHTTPRequest) async throws -> RemoteHTTPResponse {

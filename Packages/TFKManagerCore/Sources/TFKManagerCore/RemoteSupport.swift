@@ -14,6 +14,22 @@ public enum RemoteOrigin {
         return (lhs.port ?? 443) == (rhs.port ?? 443)
     }
 
+    /// URL that is HTTPS, contains no credentials/query/fragment, and has the same origin as `base`.
+    public static func validatedSameOriginURL(_ raw: String?, base: URL) -> URL? {
+        guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty,
+              let url = URL(string: raw),
+              url.scheme?.lowercased() == "https",
+              url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
+              let host = url.host, !host.isEmpty,
+              sameOrigin(url, base) else { return nil }
+        return url
+    }
+
+    /// Redirects are allowed only within the original HTTPS origin.
+    public static func allowsRedirect(from original: URL, to next: URL) -> Bool {
+        sameOrigin(next, original)
+    }
+
     /// Canonical `https://host[:port]` used to key tokens per IServ instance.
     public static func canonicalOrigin(_ url: URL) -> String? {
         guard url.scheme?.lowercased() == "https",

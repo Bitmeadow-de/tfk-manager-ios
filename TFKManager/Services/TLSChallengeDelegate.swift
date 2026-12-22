@@ -19,6 +19,10 @@ final class TLSChallengeDelegate: NSObject, URLSessionDelegate, URLSessionTaskDe
         return observedFingerprint
     }
 
+    func isSameOrigin(_ url: URL) -> Bool {
+        Self.sameOrigin(url, origin)
+    }
+
     func urlSession(
         _ session: URLSession,
         didReceive challenge: URLAuthenticationChallenge,
@@ -29,26 +33,47 @@ final class TLSChallengeDelegate: NSObject, URLSessionDelegate, URLSessionTaskDe
             completionHandler(.performDefaultHandling, nil)
             return
         }
-
-        if SecTrustEvaluateWithError(trust, nil) {
-            completionHandler(.performDefaultHandling, nil)
+        guard Self.sameHost(challenge.protectionSpace.host, origin.host),
+              challenge.protectionSpace.port == (origin.port ?? 443) else {
+            completionHandler(.cancelAuthenticationChallenge, nil)
             return
         }
-
         guard let certificate = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first else {
             completionHandler(.cancelAuthenticationChallenge, nil)
             return
         }
-        let der = SecCertificateCopyData(certificate) as Data
-        let fingerprint = SHA256.hash(data: der).map { String(format: "%02x", $0) }.joined()
-        guard fingerprint == approvedFingerprint else {
-            lock.lock()
-            observedFingerprint = fingerprint
-            lock.unlock()
-            completionHandler(.cancelAuthenticationChallenge, nil)
+        let fingerprint = Self.fingerprint(of: certificate)
+        let systemTrusted = SecTrustEvaluateWithError(trust, nil)
+        if let approved = approvedFingerprint {
+            guard fingerprint == approved else {
+                recordObserved(fingerprint)
+                completionHandler(.cancelAuthenticationChallenge, nil)
+                return
+            }
+            if systemTrusted {
+                completionHandler(.performDefaultHandling, nil)
+            } else {
+                completionHandler(.useCredential, URLCredential(trust: trust))
+            }
             return
         }
-        completionHandler(.useCredential, URLCredential(trust: trust))
+        if systemTrusted {
+            completionHandler(.performDefaultHandling, nil)
+        } else {
+            recordObserved(fingerprint)
+            completionHandler(.cancelAuthenticationChallenge, nil)
+        }
+    }
+
+    private func recordObserved(_ fingerprint: String) {
+        lock.lock()
+        observedFingerprint = fingerprint
+        lock.unlock()
+    }
+
+    private static func fingerprint(of certificate: SecCertificate) -> String {
+        let der = SecCertificateCopyData(certificate) as Data
+        return SHA256.hash(data: der).map { String(format: "%02x", $0) }.joined()
     }
 
     func urlSession(
@@ -65,9 +90,16 @@ final class TLSChallengeDelegate: NSObject, URLSessionDelegate, URLSessionTaskDe
         completionHandler(request)
     }
 
+    private static func sameHost(_ lhs: String?, _ rhs: String?) -> Bool {
+        guard let left = lhs?.lowercased(), let right = rhs?.lowercased() else { return false }
+        let trim = CharacterSet(charactersIn: "[]")
+        return left.trimmingCharacters(in: trim) == right.trimmingCharacters(in: trim)
+    }
+
     private static func sameOrigin(_ lhs: URL, _ rhs: URL) -> Bool {
-        lhs.scheme?.lowercased() == rhs.scheme?.lowercased()
-            && lhs.host?.lowercased() == rhs.host?.lowercased()
-            && lhs.port == rhs.port
+        lhs.scheme?.lowercased() == "https"
+            && rhs.scheme?.lowercased() == "https"
+            && sameHost(lhs.host, rhs.host)
+            && (lhs.port ?? 443) == (rhs.port ?? 443)
     }
 }

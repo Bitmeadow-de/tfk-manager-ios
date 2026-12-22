@@ -140,6 +140,20 @@ final class FirewallStreamClient: NSObject, URLSessionDataDelegate, @unchecked S
         }
     }
 
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        guard let trustDelegate, let url = request.url, trustDelegate.isSameOrigin(url) else {
+            completionHandler(nil)
+            return
+        }
+        completionHandler(request)
+    }
+
     // MARK: - URLSessionDataDelegate
 
     func urlSession(

@@ -128,6 +128,29 @@ public actor RemoteClient {
         }
     }
 
+    private static func validatedServer(_ server: RemoteServerInfo?, apiBase: URL) throws -> RemoteServerInfo? {
+        guard let server else { return nil }
+        if let instance = server.instance {
+            guard let url = RemoteOrigin.validatedSameOriginURL(instance, base: apiBase),
+                  url.path.isEmpty || url.path == "/" else {
+                throw RemoteClientError.unexpectedResponse
+            }
+        }
+        if let api = server.apiBase,
+           RemoteOrigin.validatedSameOriginURL(api, base: apiBase) == nil {
+            throw RemoteClientError.unexpectedResponse
+        }
+        if let pair = server.pairURL,
+           RemoteOrigin.validatedSameOriginURL(pair, base: apiBase) == nil {
+            throw RemoteClientError.unexpectedResponse
+        }
+        return server
+    }
+
+    private static func validatedPairURL(_ raw: String?, apiBase: URL) -> String? {
+        RemoteOrigin.validatedSameOriginURL(raw, base: apiBase)?.absoluteString
+    }
+
     public func pairDevice(code: String, codeVerifier: String) async throws -> RemoteStoredTokens {
         let body: Data
         do {
@@ -176,10 +199,17 @@ public actor RemoteClient {
         guard tokenResponse.ok, !tokenResponse.accessToken.isEmpty, !tokenResponse.refreshToken.isEmpty else {
             throw RemoteClientError.unexpectedResponse
         }
+        let server: RemoteServerInfo?
+        do {
+            server = try Self.validatedServer(tokenResponse.server, apiBase: apiBase)
+        } catch {
+            throw RemoteClientError.unexpectedResponse
+        }
         let stored = RemoteStoredTokens(
             tokenResponse: tokenResponse,
             instance: instance,
-            apiBase: apiBase.absoluteString
+            apiBase: apiBase.absoluteString,
+            pairURL: Self.validatedPairURL(server?.pairURL, apiBase: apiBase)
         )
         do {
             try tokenStore.save(stored)
@@ -264,12 +294,25 @@ public actor RemoteClient {
                 try? tokenStore.clear()
                 throw RemoteClientError.refreshFailed(timeout: false)
             }
-            var stored = RemoteStoredTokens(
+            let server: RemoteServerInfo?
+            do {
+                server = try Self.validatedServer(tokenResponse.server, apiBase: apiBase)
+            } catch {
+                try? tokenStore.clear()
+                throw RemoteClientError.refreshFailed(timeout: false)
+            }
+            guard RemoteOrigin.validatedSameOriginURL(current.apiBase, base: apiBase) != nil else {
+                try? tokenStore.clear()
+                throw RemoteClientError.refreshFailed(timeout: false)
+            }
+            let responsePairURL = Self.validatedPairURL(server?.pairURL, apiBase: apiBase)
+            let retainedPairURL = Self.validatedPairURL(current.pairURL, apiBase: apiBase)
+            let stored = RemoteStoredTokens(
                 tokenResponse: tokenResponse,
                 instance: instance,
-                apiBase: current.apiBase
+                apiBase: current.apiBase,
+                pairURL: responsePairURL ?? retainedPairURL
             )
-            if stored.pairURL == nil { stored.pairURL = current.pairURL }
             do {
                 try tokenStore.save(stored)
             } catch {
